@@ -29,3 +29,23 @@ class IncidentPermission(BasePermission):
         if role == ANALYST:
             return request.method != "DELETE"
         return False
+
+
+class RemediationTaskPermission(BasePermission):
+    """Admins manage tasks. Analysts can view all tasks and update their own."""
+
+    message = "You do not have a CloudGuard role that allows this action."
+
+    def has_permission(self, request, view):
+        role = get_role(request.user)
+        if role == ADMIN:
+            return True
+        if role == ANALYST:
+            return request.method in SAFE_METHODS or request.method in ("PUT", "PATCH")
+        return False
+
+    def has_object_permission(self, request, view, obj):
+        if get_role(request.user) == ADMIN or request.method in SAFE_METHODS:
+            return True
+        # Analysts may only update tasks assigned to them.
+        return obj.assigned_to_id == request.user.id

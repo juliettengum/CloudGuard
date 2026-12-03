@@ -4,7 +4,7 @@
 
 CloudGuard helps small security and IT teams keep track of their cloud resources, assess how risky each one is, and manage security incidents from detection through remediation, all in one place with a complete audit trail.
 
-> 🚧 **Status:** In active development. The backend API for managing cloud resources (US-02) secure authentication with role-based access (US-01), risk scoring (US-04), and incident management (US-05) are complete and tested. See the [project board](https://github.com/users/juliettengum/projects/1) for progress.
+> 🚧 **Status:** In active development. The backend API for managing cloud resources (US-02) secure authentication with role-based access (US-01), risk scoring (US-04), incident management (US-05), and remediation tasks (US-06) are complete and tested. See the [project board](https://github.com/users/juliettengum/projects/1) for progress.
 
 ---
 
@@ -29,7 +29,7 @@ CloudGuard gives these teams a single, secure system to:
 | [US-03](https://github.com/juliettengum/CloudGuard/issues/3) | Run a Security Scan | Planned |
 | [US-04](https://github.com/juliettengum/CloudGuard/issues/4) | Calculate Resource Risk | ✅ Done |
 | [US-05](https://github.com/juliettengum/CloudGuard/issues/5) | Manage Security Incidents | ✅ Done |
-| [US-06](https://github.com/juliettengum/CloudGuard/issues/6) | Assign Remediation Tasks | Planned |
+| [US-06](https://github.com/juliettengum/CloudGuard/issues/6) | Assign Remediation Tasks | ✅ Done |
 | [US-07](https://github.com/juliettengum/CloudGuard/issues/7) | View Security Dashboard | Planned |
 | [US-08](https://github.com/juliettengum/CloudGuard/issues/8) | Maintain an Audit Trail | Planned |
 
@@ -174,6 +174,27 @@ All incident endpoints require authentication. Admins and Analysts can report an
 
 To preserve security history, a resource with incidents cannot be deleted; set its status to `inactive` instead.
 
+### Remediation Tasks
+
+Admins break an incident into tasks and assign each one to a team member. Analysts can view all tasks but can only update the status of tasks assigned to them.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/tasks/` | List tasks (earliest due date first) |
+| POST | `/api/tasks/` | Create and assign a task (Admins only) |
+| PATCH | `/api/tasks/{id}/` | Update a task (Analysts: status of their own tasks only) |
+| DELETE | `/api/tasks/{id}/` | Delete a task (Admins only) |
+
+**Rules:**
+
+- Status moves between `todo`, `in_progress` and `done`; completion time is recorded automatically.
+- Tasks can only be assigned to active users with a CloudGuard role.
+- Due dates cannot be in the past, and unfinished tasks past their due date are flagged `is_overdue`.
+- Closed incidents cannot receive new tasks.
+- An incident cannot be resolved while it has unfinished tasks; each incident shows `tasks_remaining`.
+
+**Filtering:** `?assigned_to=me`, `?status=todo,in_progress`, `?incident=4`, `?overdue=true`.
+
 ### Risk Scoring
 
 Every resource receives a risk score from 0 to 100, recalculated automatically whenever it changes. The score cannot be edited directly.
@@ -209,7 +230,7 @@ CloudGuard/
 └── backend/
     ├── accounts/        # Login, logout, roles and permissions (US-01)
     ├── config/          # Django project settings and URL routing
-    ├── incidents/       # Security incident tracking (US-05)
+    ├── incidents/       # Security incidents and remediation tasks (US-05, US-06)
     ├── resources/       # Cloud resources and risk scoring (US-02, US-04)
     ├── manage.py
     ├── requirements.txt
@@ -218,10 +239,9 @@ CloudGuard/
 
 ## Roadmap
 
-1. Remediation tasks (US-06)
-2. Security scanning of a real AWS account with a read-only role (US-03)
-3. Dashboard and audit trail (US-07, US-08)
-4. Frontend and cloud deployment
+1. Security scanning of a real AWS account with a read-only role (US-03)
+2. Dashboard and audit trail (US-07, US-08)
+3. Frontend and cloud deployment
 
 ## Author
 

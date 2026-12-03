@@ -2,10 +2,12 @@ from rest_framework import filters, viewsets
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 
-from accounts.permissions import IncidentPermission
+from django.utils import timezone
 
-from .models import Incident
-from .serializers import IncidentSerializer
+from accounts.permissions import IncidentPermission, RemediationTaskPermission
+
+from .models import Incident, RemediationTask
+from .serializers import IncidentSerializer, RemediationTaskSerializer
 
 
 class IncidentViewSet(viewsets.ModelViewSet):
@@ -52,3 +54,55 @@ class IncidentViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(reported_by=self.request.user)
+
+
+class RemediationTaskViewSet(viewsets.ModelViewSet):
+    """Assign and track work to fix incidents (US-06)."""
+
+    queryset = RemediationTask.objects.select_related("incident", "assigned_to", "created_by")
+    serializer_class = RemediationTaskSerializer
+    permission_classes = [IsAuthenticated, RemediationTaskPermission]
+    filter_backends = [filters.OrderingFilter]
+    ordering_fields = ["due_date", "created_at", "updated_at"]
+
+    def get_queryset(self):
+        """Filter with ?assigned_to=me, ?status=todo, ?incident=4 or ?overdue=true."""
+        queryset = super().get_queryset()
+        params = self.request.query_params
+
+        assigned_to = params.get("assigned_to")
+        if assigned_to:
+            if assigned_to == "me":
+                queryset = queryset.filter(assigned_to=self.request.user)
+            elif assigned_to.isdigit():
+                queryset = queryset.filter(assigned_to_id=int(assigned_to))
+            else:
+                raise ValidationError({"assigned_to": "Use 'me' or a user ID number."})
+
+        task_status = params.get("status")
+        if task_status:
+            valid = {value for value, _ in RemediationTask.STATUSES}
+            requested = [v.strip().lower() for v in task_status.split(",")]
+            invalid = [v for v in requested if v not in valid]
+            if invalid:
+                raise ValidationError(
+                    {"status": f"Invalid value(s): {', '.join(invalid)}. Use one of: {', '.join(sorted(valid))}."}
+                )
+            queryset = queryset.filter(status__in=requested)
+
+        incident = params.get("incident")
+        if incident:
+            if not incident.isdigit():
+                raise ValidationError({"incident": "Must be an incident ID number."})
+            queryset = queryset.filter(incident_id=int(incident))
+
+        overdue = params.get("overdue")
+        if overdue is not None:
+            if overdue.lower() not in ("true", "false"):
+                raise ValidationError({"overdue": "Use 'true' or 'false'."})
+            overdue_q = queryset.exclude(status=RemediationTask.DONE).filter(due_date__lt=timezone.localdate())
+            queryset = overdue_q if overdue.lower() == "true" else queryset.exclude(id__in=overdue_q.values("id"))
+        return queryset
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)

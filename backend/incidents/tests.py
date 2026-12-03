@@ -1,13 +1,16 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from accounts.roles import ADMIN, ANALYST
 from resources.models import CloudResource
 
-from .models import Incident
+from .models import Incident, RemediationTask
 
 User = get_user_model()
 
@@ -199,3 +202,191 @@ class IncidentFilterTests(IncidentTestBase):
     def test_invalid_filter_is_rejected(self):
         response = self.client.get(self.list_url, {"status": "on-fire"})
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+
+class RemediationTaskTestBase(IncidentTestBase):
+    def setUp(self):
+        super().setUp()
+        self.analyst2 = User.objects.create_user(username="analyst2", password="Str0ng-Test-Pass!")
+        self.analyst2.groups.add(Group.objects.get(name=ANALYST))
+        self.incident = self.make_incident(status="investigating")
+        self.tasks_url = reverse("remediation-task-list")
+        self.today = timezone.localdate()
+
+    def make_task(self, **overrides):
+        data = dict(incident=self.incident, title="Rotate database password",
+                    assigned_to=self.analyst, created_by=self.admin)
+        data.update(overrides)
+        return RemediationTask.objects.create(**data)
+
+    def task_url(self, task):
+        return reverse("remediation-task-detail", args=[task.id])
+
+    def new_task_data(self, **overrides):
+        data = {"incident": self.incident.id, "title": "Block attacker IP", "assigned_to": self.analyst.id,
+                "due_date": str(self.today + timedelta(days=3))}
+        data.update(overrides)
+        return data
+
+
+class AssignTaskTests(RemediationTaskTestBase):
+    """US-06: Admins create and assign tasks."""
+
+    def test_admin_can_assign_task(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(self.tasks_url, self.new_task_data(), format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["assigned_to_username"], "analyst")
+        self.assertEqual(response.data["status"], "todo")
+        self.assertEqual(response.data["created_by"], "admin-user")
+
+    def test_analyst_cannot_create_task(self):
+        self.client.force_authenticate(self.analyst)
+        response = self.client.post(self.tasks_url, self.new_task_data(), format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_cannot_assign_to_user_without_role(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(self.tasks_url, self.new_task_data(assigned_to=self.no_role.id), format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("assigned_to", response.data)
+
+    def test_cannot_assign_to_inactive_user(self):
+        self.analyst2.is_active = False
+        self.analyst2.save()
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(self.tasks_url, self.new_task_data(assigned_to=self.analyst2.id), format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_due_date_cannot_be_in_the_past(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(
+            self.tasks_url, self.new_task_data(due_date=str(self.today - timedelta(days=1))), format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_cannot_add_task_to_closed_incident(self):
+        closed = self.make_incident(status="closed", resolution_notes="Done.")
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(self.tasks_url, self.new_task_data(incident=closed.id), format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_admin_can_reassign_task(self):
+        task = self.make_task()
+        self.client.force_authenticate(self.admin)
+        response = self.client.patch(self.task_url(task), {"assigned_to": self.analyst2.id}, format="json")
+        self.assertEqual(response.data["assigned_to_username"], "analyst2")
+
+
+class UpdateTaskTests(RemediationTaskTestBase):
+    """US-06: assignees update their own task status."""
+
+    def test_assignee_can_update_status(self):
+        task = self.make_task()
+        self.client.force_authenticate(self.analyst)
+        response = self.client.patch(self.task_url(task), {"status": "in_progress"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["status"], "in_progress")
+
+    def test_completing_task_records_time(self):
+        task = self.make_task()
+        self.client.force_authenticate(self.analyst)
+        response = self.client.patch(self.task_url(task), {"status": "done"}, format="json")
+        self.assertIsNotNone(response.data["completed_at"])
+
+    def test_reopening_task_clears_completion_time(self):
+        task = self.make_task(status="done", completed_at=timezone.now())
+        self.client.force_authenticate(self.analyst)
+        response = self.client.patch(self.task_url(task), {"status": "in_progress"}, format="json")
+        self.assertIsNone(response.data["completed_at"])
+
+    def test_analyst_cannot_update_someone_elses_task(self):
+        task = self.make_task(assigned_to=self.analyst2)
+        self.client.force_authenticate(self.analyst)
+        response = self.client.patch(self.task_url(task), {"status": "done"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_analyst_cannot_reassign_own_task(self):
+        task = self.make_task()
+        self.client.force_authenticate(self.analyst)
+        response = self.client.patch(self.task_url(task), {"assigned_to": self.analyst2.id}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        task.refresh_from_db()
+        self.assertEqual(task.assigned_to, self.analyst)
+
+    def test_analyst_cannot_delete_task(self):
+        task = self.make_task()
+        self.client.force_authenticate(self.analyst)
+        response = self.client.delete(self.task_url(task))
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_analyst_can_view_all_tasks(self):
+        self.make_task()
+        self.make_task(assigned_to=self.analyst2)
+        self.client.force_authenticate(self.analyst)
+        self.assertEqual(len(self.client.get(self.tasks_url).data), 2)
+
+    def test_user_without_role_cannot_see_tasks(self):
+        self.client.force_authenticate(self.no_role)
+        self.assertEqual(self.client.get(self.tasks_url).status_code, status.HTTP_403_FORBIDDEN)
+
+
+class TaskIncidentRulesTests(RemediationTaskTestBase):
+    """US-06: tasks and the incident workflow work together."""
+
+    def test_incident_cannot_be_resolved_with_unfinished_tasks(self):
+        self.make_task(status="in_progress")
+        self.client.force_authenticate(self.analyst)
+        response = self.change_status(self.incident, "resolved", resolution_notes="Fixed.")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("not done", response.data["status"][0])
+
+    def test_incident_can_be_resolved_when_all_tasks_done(self):
+        self.make_task(status="done")
+        self.client.force_authenticate(self.analyst)
+        response = self.change_status(self.incident, "resolved", resolution_notes="Fixed.")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_incident_shows_tasks_remaining(self):
+        self.make_task()
+        self.make_task(status="done")
+        self.client.force_authenticate(self.analyst)
+        response = self.client.get(self.detail_url(self.incident))
+        self.assertEqual(response.data["tasks_remaining"], 1)
+
+
+class TaskFilterTests(RemediationTaskTestBase):
+    """US-06: overdue flag and filters."""
+
+    def setUp(self):
+        super().setUp()
+        yesterday = self.today - timedelta(days=1)
+        self.make_task(title="mine-overdue", due_date=yesterday)
+        self.make_task(title="mine-done-late", due_date=yesterday, status="done")
+        self.make_task(title="theirs-upcoming", assigned_to=self.analyst2, due_date=self.today + timedelta(days=5))
+        self.make_task(title="theirs-no-date", assigned_to=self.analyst2, status="in_progress")
+        self.client.force_authenticate(self.analyst)
+
+    def titles(self, **params):
+        return sorted(item["title"] for item in self.client.get(self.tasks_url, params).data)
+
+    def test_overdue_flag(self):
+        tasks = {item["title"]: item["is_overdue"] for item in self.client.get(self.tasks_url).data}
+        self.assertTrue(tasks["mine-overdue"])
+        self.assertFalse(tasks["mine-done-late"])  # finished tasks are never overdue
+        self.assertFalse(tasks["theirs-upcoming"])
+        self.assertFalse(tasks["theirs-no-date"])
+
+    def test_filter_my_tasks(self):
+        self.assertEqual(self.titles(assigned_to="me"), ["mine-done-late", "mine-overdue"])
+
+    def test_filter_overdue(self):
+        self.assertEqual(self.titles(overdue="true"), ["mine-overdue"])
+
+    def test_filter_by_status(self):
+        self.assertEqual(self.titles(status="todo,in_progress"),
+                         ["mine-overdue", "theirs-no-date", "theirs-upcoming"])
+
+    def test_invalid_filter_is_rejected(self):
+        self.assertEqual(self.client.get(self.tasks_url, {"overdue": "maybe"}).status_code, 400)
