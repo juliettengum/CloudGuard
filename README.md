@@ -1,2 +1,167 @@
 # CloudGuard
-Full-stack cloud security incident and resource management platform.
+
+**A full-stack cloud security incident and resource management platform.**
+
+CloudGuard helps small security and IT teams keep track of their cloud resources, assess how risky each one is, and manage security incidents from detection through remediation, all in one place with a complete audit trail.
+
+> 🚧 **Status:** In active development. The backend API for managing cloud resources (US-02) is complete and tested, and secure login and logout (US-01) is in progress. See the [project board](https://github.com/users/juliettengum/projects/1) for progress.
+
+---
+
+## The Problem
+
+Small organizations often run workloads across many cloud services (servers, storage buckets, databases, serverless functions) without a clear inventory of what they have or how exposed it is. When a security issue appears, tracking who is fixing it, and proving that it was fixed, usually happens in scattered emails and spreadsheets.
+
+CloudGuard gives these teams a single, secure system to:
+
+- Keep an inventory of cloud resources across environments
+- Identify and score risky resources
+- Record and manage security incidents
+- Assign and track remediation work
+- Prove what happened with an audit trail
+
+## Features (User Stories)
+
+| ID | User Story | Status |
+|----|------------|--------|
+| [US-01](https://github.com/juliettengum/CloudGuard/issues/1) | Secure User Authentication | 🔄 In progress |
+| [US-02](https://github.com/juliettengum/CloudGuard/issues/2) | Manage Cloud Resources | ✅ Done |
+| [US-03](https://github.com/juliettengum/CloudGuard/issues/3) | Run a Security Scan | Planned |
+| [US-04](https://github.com/juliettengum/CloudGuard/issues/4) | Calculate Resource Risk | Planned |
+| [US-05](https://github.com/juliettengum/CloudGuard/issues/5) | Manage Security Incidents | Planned |
+| [US-06](https://github.com/juliettengum/CloudGuard/issues/6) | Assign Remediation Tasks | Planned |
+| [US-07](https://github.com/juliettengum/CloudGuard/issues/7) | View Security Dashboard | Planned |
+| [US-08](https://github.com/juliettengum/CloudGuard/issues/8) | Maintain an Audit Trail | Planned |
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|------------|
+| Backend | Python, Django, Django REST Framework |
+| Database | SQLite (development) |
+| Frontend | Planned |
+| Cloud | Planned (AWS) |
+
+## Security Practices
+
+Because CloudGuard is a security tool, it follows secure development practices from the start:
+
+- **No secrets in code:** the Django secret key and other settings are loaded from environment variables (`.env`), which is excluded from Git.
+- **Debug off by default:** debug mode must be enabled explicitly for local development.
+- **Authentication required:** every resource endpoint requires a logged-in user.
+- **Safe login errors:** a wrong password and an unknown username return the same message, so attackers cannot discover valid usernames.
+- **CSRF protection:** browser sessions must send a CSRF token to log out or change data.
+- **Read-only system fields:** IDs and timestamps cannot be changed through the API.
+- **Automated tests:** tests verify that unauthenticated users are blocked.
+
+## Getting Started
+
+### Prerequisites
+
+- Python 3.12 or newer
+- Git
+
+### Installation
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/juliettengum/CloudGuard.git
+cd CloudGuard/backend
+
+# 2. Create and activate a virtual environment
+python -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Set up environment variables
+cp .env.example .env            # Windows: copy .env.example .env
+```
+
+Generate a secret key and paste it into `.env` as the value of `DJANGO_SECRET_KEY`:
+
+```bash
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+```bash
+# 5. Create the database and an admin user
+python manage.py migrate
+python manage.py createsuperuser
+
+# 6. Start the development server
+python manage.py runserver
+```
+
+Then log in through the browsable API at <http://127.0.0.1:8000/api-auth/login/>, or send a POST request to `/api/auth/login/`.
+
+### Running Tests
+
+```bash
+python manage.py test
+```
+
+## API Endpoints
+
+### Authentication
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/auth/login/` | Log in with `username` and `password` |
+| POST | `/api/auth/logout/` | Log out (requires login) |
+
+### Cloud Resources
+
+All resource endpoints require authentication.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/resources/` | List all cloud resources (newest first) |
+| POST | `/api/resources/` | Create a cloud resource |
+| GET | `/api/resources/{id}/` | Retrieve one resource |
+| PUT / PATCH | `/api/resources/{id}/` | Update a resource |
+| DELETE | `/api/resources/{id}/` | Delete a resource |
+
+**Example resource:**
+
+```json
+{
+  "id": 1,
+  "name": "web-server-01",
+  "resource_type": "EC2",
+  "environment": "production",
+  "status": "active",
+  "description": "Public-facing web server",
+  "created_at": "2026-11-20T15:00:00Z",
+  "updated_at": "2026-11-20T15:00:00Z"
+}
+```
+
+Allowed values: `resource_type` is one of `EC2`, `S3`, `RDS`, `LAMBDA`, `OTHER`; `environment` is one of `development`, `staging`, `production`; `status` is one of `active`, `inactive`, `maintenance`.
+
+## Project Structure
+
+```
+CloudGuard/
+└── backend/
+    ├── accounts/        # Login and logout API (US-01)
+    ├── config/          # Django project settings and URL routing
+    ├── resources/       # Cloud resource app: model, API, tests (US-02)
+    ├── manage.py
+    ├── requirements.txt
+    └── .env.example     # Template for environment variables
+```
+
+## Roadmap
+
+1. Finish user authentication: user roles and login rate limiting (US-01)
+2. Risk scoring for cloud resources (US-04)
+3. Incident management and remediation tasks (US-05, US-06)
+4. Security scanning of a real AWS account with a read-only role (US-03)
+5. Dashboard and audit trail (US-07, US-08)
+6. Frontend and cloud deployment
+
+## Author
+
+**Juliette Ngum**, M.S. Software Engineering candidate, University of St. Thomas
