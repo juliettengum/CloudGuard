@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     # CloudGuard applications
     'resources',
     'accounts',
+    'incidents',
 ]
 
 MIDDLEWARE = [

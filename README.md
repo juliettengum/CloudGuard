@@ -4,7 +4,7 @@
 
 CloudGuard helps small security and IT teams keep track of their cloud resources, assess how risky each one is, and manage security incidents from detection through remediation, all in one place with a complete audit trail.
 
-> 🚧 **Status:** In active development. The backend API for managing cloud resources (US-02) secure authentication with role-based access (US-01), and risk scoring (US-04) are complete and tested. See the [project board](https://github.com/users/juliettengum/projects/1) for progress.
+> 🚧 **Status:** In active development. The backend API for managing cloud resources (US-02) secure authentication with role-based access (US-01), risk scoring (US-04), and incident management (US-05) are complete and tested. See the [project board](https://github.com/users/juliettengum/projects/1) for progress.
 
 ---
 
@@ -28,7 +28,7 @@ CloudGuard gives these teams a single, secure system to:
 | [US-02](https://github.com/juliettengum/CloudGuard/issues/2) | Manage Cloud Resources | ✅ Done |
 | [US-03](https://github.com/juliettengum/CloudGuard/issues/3) | Run a Security Scan | Planned |
 | [US-04](https://github.com/juliettengum/CloudGuard/issues/4) | Calculate Resource Risk | ✅ Done |
-| [US-05](https://github.com/juliettengum/CloudGuard/issues/5) | Manage Security Incidents | Planned |
+| [US-05](https://github.com/juliettengum/CloudGuard/issues/5) | Manage Security Incidents | ✅ Done |
 | [US-06](https://github.com/juliettengum/CloudGuard/issues/6) | Assign Remediation Tasks | Planned |
 | [US-07](https://github.com/juliettengum/CloudGuard/issues/7) | View Security Dashboard | Planned |
 | [US-08](https://github.com/juliettengum/CloudGuard/issues/8) | Maintain an Audit Trail | Planned |
@@ -156,6 +156,24 @@ All resource endpoints require authentication. Admins can use every endpoint; An
 }
 ```
 
+### Security Incidents
+
+All incident endpoints require authentication. Admins and Analysts can report and update incidents; only Admins can delete them.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/incidents/` | List incidents (newest first) |
+| POST | `/api/incidents/` | Report an incident (always starts as `open`) |
+| GET | `/api/incidents/{id}/` | Retrieve one incident |
+| PATCH | `/api/incidents/{id}/` | Update an incident or change its status |
+| DELETE | `/api/incidents/{id}/` | Delete an incident (Admins only) |
+
+**Status workflow:** `open` → `investigating` → `resolved` → `closed`. Steps cannot be skipped, a resolved incident can be reopened to `investigating`, and resolving requires `resolution_notes`. CloudGuard records who reported each incident and when it was resolved.
+
+**Filtering:** `?status=open`, `?severity=High,Critical`, `?resource=3`, or combine them: `?status=open&severity=Critical`.
+
+To preserve security history, a resource with incidents cannot be deleted; set its status to `inactive` instead.
+
 ### Risk Scoring
 
 Every resource receives a risk score from 0 to 100, recalculated automatically whenever it changes. The score cannot be edited directly.
@@ -191,6 +209,7 @@ CloudGuard/
 └── backend/
     ├── accounts/        # Login, logout, roles and permissions (US-01)
     ├── config/          # Django project settings and URL routing
+    ├── incidents/       # Security incident tracking (US-05)
     ├── resources/       # Cloud resources and risk scoring (US-02, US-04)
     ├── manage.py
     ├── requirements.txt
@@ -199,7 +218,7 @@ CloudGuard/
 
 ## Roadmap
 
-1. Incident management and remediation tasks (US-05, US-06)
+1. Remediation tasks (US-06)
 2. Security scanning of a real AWS account with a read-only role (US-03)
 3. Dashboard and audit trail (US-07, US-08)
 4. Frontend and cloud deployment

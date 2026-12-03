@@ -2,8 +2,10 @@
 
 # Create your views here.
 
-from rest_framework import filters, viewsets
+from django.db.models import ProtectedError
+from rest_framework import filters, status, viewsets
 from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 
 from accounts.permissions import RoleBasedPermission
@@ -37,3 +39,14 @@ class CloudResourceViewSet(viewsets.ModelViewSet):
                 )
             queryset = queryset.filter(risk_level__in=requested)
         return queryset
+
+    def destroy(self, request, *args, **kwargs):
+        """Resources with incidents cannot be deleted, to preserve security history."""
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response(
+                {"error": "This resource has security incidents and cannot be deleted. "
+                          "Set its status to 'inactive' instead."},
+                status=status.HTTP_409_CONFLICT,
+            )
