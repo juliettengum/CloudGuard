@@ -5,10 +5,16 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework import status
+from rest_framework.throttling import ScopedRateThrottle
+
+from .roles import get_role
 
 
 class LoginView(APIView):
     permission_classes = [AllowAny]
+    # Limit login attempts to slow down password-guessing attacks.
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
 
     def post(self, request):
         username = request.data.get("username")
@@ -36,7 +42,8 @@ class LoginView(APIView):
 
         return Response({
             "message": "Login successful.",
-            "username": user.username
+            "username": user.username,
+            "role": get_role(user),
         })
 
 

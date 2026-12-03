@@ -4,7 +4,7 @@
 
 CloudGuard helps small security and IT teams keep track of their cloud resources, assess how risky each one is, and manage security incidents from detection through remediation, all in one place with a complete audit trail.
 
-> 🚧 **Status:** In active development. The backend API for managing cloud resources (US-02) is complete and tested, and secure login and logout (US-01) is in progress. See the [project board](https://github.com/users/juliettengum/projects/1) for progress.
+> 🚧 **Status:** In active development. The backend API for managing cloud resources (US-02) and secure authentication with role-based access (US-01) are complete and tested. See the [project board](https://github.com/users/juliettengum/projects/1) for progress.
 
 ---
 
@@ -24,7 +24,7 @@ CloudGuard gives these teams a single, secure system to:
 
 | ID | User Story | Status |
 |----|------------|--------|
-| [US-01](https://github.com/juliettengum/CloudGuard/issues/1) | Secure User Authentication | 🔄 In progress |
+| [US-01](https://github.com/juliettengum/CloudGuard/issues/1) | Secure User Authentication | ✅ Done |
 | [US-02](https://github.com/juliettengum/CloudGuard/issues/2) | Manage Cloud Resources | ✅ Done |
 | [US-03](https://github.com/juliettengum/CloudGuard/issues/3) | Run a Security Scan | Planned |
 | [US-04](https://github.com/juliettengum/CloudGuard/issues/4) | Calculate Resource Risk | Planned |
@@ -49,6 +49,8 @@ Because CloudGuard is a security tool, it follows secure development practices f
 - **No secrets in code:** the Django secret key and other settings are loaded from environment variables (`.env`), which is excluded from Git.
 - **Debug off by default:** debug mode must be enabled explicitly for local development.
 - **Authentication required:** every resource endpoint requires a logged-in user.
+- **Role-based access control:** Admins have full access; Analysts are read-only; users without a role get no access (least privilege).
+- **Login rate limiting:** each client gets 5 login attempts per minute, which slows down password-guessing attacks.
 - **Safe login errors:** a wrong password and an unknown username return the same message, so attackers cannot discover valid usernames.
 - **CSRF protection:** browser sessions must send a CSRF token to log out or change data.
 - **Read-only system fields:** IDs and timestamps cannot be changed through the API.
@@ -96,6 +98,17 @@ python manage.py runserver
 
 Then log in through the browsable API at <http://127.0.0.1:8000/api-auth/login/>, or send a POST request to `/api/auth/login/`.
 
+### User Roles
+
+CloudGuard has two roles, created automatically by `python manage.py migrate`:
+
+| Role | Access |
+|------|--------|
+| Admin | View, create, update and delete resources |
+| Analyst | View resources only |
+
+Assign a role in the Django admin (<http://127.0.0.1:8000/admin/>): open **Users**, select a user, and add them to the **Admin** or **Analyst** group. Superusers are always treated as Admins.
+
 ### Running Tests
 
 ```bash
@@ -108,12 +121,12 @@ python manage.py test
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/auth/login/` | Log in with `username` and `password` |
+| POST | `/api/auth/login/` | Log in with `username` and `password`; returns the user's role. Limited to 5 attempts per minute. |
 | POST | `/api/auth/logout/` | Log out (requires login) |
 
 ### Cloud Resources
 
-All resource endpoints require authentication.
+All resource endpoints require authentication. Admins can use every endpoint; Analysts can only use `GET`.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -145,7 +158,7 @@ Allowed values: `resource_type` is one of `EC2`, `S3`, `RDS`, `LAMBDA`, `OTHER`;
 ```
 CloudGuard/
 └── backend/
-    ├── accounts/        # Login and logout API (US-01)
+    ├── accounts/        # Login, logout, roles and permissions (US-01)
     ├── config/          # Django project settings and URL routing
     ├── resources/       # Cloud resource app: model, API, tests (US-02)
     ├── manage.py
@@ -155,12 +168,11 @@ CloudGuard/
 
 ## Roadmap
 
-1. Finish user authentication: user roles and login rate limiting (US-01)
-2. Risk scoring for cloud resources (US-04)
-3. Incident management and remediation tasks (US-05, US-06)
-4. Security scanning of a real AWS account with a read-only role (US-03)
-5. Dashboard and audit trail (US-07, US-08)
-6. Frontend and cloud deployment
+1. Risk scoring for cloud resources (US-04)
+2. Incident management and remediation tasks (US-05, US-06)
+3. Security scanning of a real AWS account with a read-only role (US-03)
+4. Dashboard and audit trail (US-07, US-08)
+5. Frontend and cloud deployment
 
 ## Author
 

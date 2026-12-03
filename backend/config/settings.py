@@ -145,6 +145,14 @@ MAILERS = {
     },
 }
 
+# Django REST Framework
+REST_FRAMEWORK = {
+    "DEFAULT_THROTTLE_RATES": {
+        # Maximum login attempts per client IP address.
+        "login": os.environ.get("CLOUDGUARD_LOGIN_RATE", "5/minute"),
+    },
+}
+
 # Redirect users to the CloudGuard API after login
 LOGIN_REDIRECT_URL = "/api/resources/"
 
