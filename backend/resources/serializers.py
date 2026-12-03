@@ -14,11 +14,18 @@ class CloudResourceSerializer(serializers.ModelSerializer):
             "environment",
             "status",
             "description",
+            "is_public",
+            "is_encrypted",
+            "has_sensitive_data",
+            "risk_score",
+            "risk_level",
             "created_at",
             "updated_at",
         ]
         read_only_fields = [
             "id",
+            "risk_score",
+            "risk_level",
             "created_at",
             "updated_at",
         ]

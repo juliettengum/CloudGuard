@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.test import TestCase
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -7,6 +8,7 @@ from rest_framework.test import APITestCase
 from accounts.roles import ADMIN, ANALYST
 
 from .models import CloudResource
+from .risk import calculate_risk_score, risk_level_for
 
 User = get_user_model()
 
@@ -135,3 +137,131 @@ class RoleBasedAccessTests(APITestCase):
         self.client.force_authenticate(self.superuser)
         response = self.client.post(self.list_url, self.new_resource)
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+
+class RiskCalculationTests(TestCase):
+    """US-04: the scoring rules themselves."""
+
+    def test_safest_resource_scores_zero(self):
+        score = calculate_risk_score("development", is_public=False, is_encrypted=True, has_sensitive_data=False)
+        self.assertEqual(score, 0)
+
+    def test_riskiest_resource_scores_one_hundred(self):
+        score = calculate_risk_score("production", is_public=True, is_encrypted=False, has_sensitive_data=True)
+        self.assertEqual(score, 100)
+
+    def test_each_factor_adds_its_points(self):
+        base = dict(environment="development", is_public=False, is_encrypted=True, has_sensitive_data=False)
+        self.assertEqual(calculate_risk_score(**{**base, "is_public": True}), 35)
+        self.assertEqual(calculate_risk_score(**{**base, "environment": "production"}), 25)
+        self.assertEqual(calculate_risk_score(**{**base, "environment": "staging"}), 10)
+        self.assertEqual(calculate_risk_score(**{**base, "is_encrypted": False}), 20)
+        self.assertEqual(calculate_risk_score(**{**base, "has_sensitive_data": True}), 20)
+
+    def test_risk_level_boundaries(self):
+        self.assertEqual(risk_level_for(0), "Low")
+        self.assertEqual(risk_level_for(24), "Low")
+        self.assertEqual(risk_level_for(25), "Medium")
+        self.assertEqual(risk_level_for(49), "Medium")
+        self.assertEqual(risk_level_for(50), "High")
+        self.assertEqual(risk_level_for(74), "High")
+        self.assertEqual(risk_level_for(75), "Critical")
+        self.assertEqual(risk_level_for(100), "Critical")
+
+
+class RiskScoringAPITests(APITestCase):
+    """US-04: risk scores through the API."""
+
+    def setUp(self):
+        self.admin = User.objects.create_user(username="admin-user", password="Str0ng-Test-Pass!")
+        self.admin.groups.add(Group.objects.get(name=ADMIN))
+        self.analyst = User.objects.create_user(username="analyst", password="Str0ng-Test-Pass!")
+        self.analyst.groups.add(Group.objects.get(name=ANALYST))
+        self.list_url = reverse("cloud-resource-list")
+
+        # One resource at each risk level.
+        self.low = CloudResource.objects.create(
+            name="dev-box", resource_type="EC2", environment="development", is_encrypted=True
+        )
+        self.medium = CloudResource.objects.create(
+            name="prod-api", resource_type="EC2", environment="production", is_encrypted=True
+        )
+        self.high = CloudResource.objects.create(
+            name="public-site", resource_type="S3", environment="production", is_public=True, is_encrypted=True
+        )
+        self.critical = CloudResource.objects.create(
+            name="customer-db", resource_type="RDS", environment="production",
+            is_public=True, is_encrypted=False, has_sensitive_data=True,
+        )
+
+    def names(self, response):
+        return [item["name"] for item in response.data]
+
+    def test_score_is_calculated_when_resource_is_created(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(self.list_url, {
+            "name": "records", "resource_type": "S3", "environment": "production",
+            "is_public": True, "is_encrypted": True, "has_sensitive_data": True,
+        }, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["risk_score"], 80)
+        self.assertEqual(response.data["risk_level"], "Critical")
+
+    def test_missing_encryption_is_assumed_unencrypted(self):
+        """Safer default: unknown encryption counts as a risk until confirmed."""
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(
+            self.list_url,
+            {"name": "unknown", "resource_type": "S3", "environment": "development"},
+            format="json",
+        )
+        self.assertFalse(response.data["is_encrypted"])
+        self.assertEqual(response.data["risk_score"], 20)
+
+    def test_score_updates_when_risk_factors_change(self):
+        self.client.force_authenticate(self.admin)
+        url = reverse("cloud-resource-detail", args=[self.critical.id])
+        response = self.client.patch(url, {"is_public": False, "is_encrypted": True})
+        self.assertEqual(response.data["risk_score"], 45)
+        self.assertEqual(response.data["risk_level"], "Medium")
+
+    def test_score_cannot_be_set_by_hand(self):
+        self.client.force_authenticate(self.admin)
+        url = reverse("cloud-resource-detail", args=[self.critical.id])
+        self.client.patch(url, {"risk_score": 0, "risk_level": "Low"})
+        self.critical.refresh_from_db()
+        self.assertEqual(self.critical.risk_score, 100)
+        self.assertEqual(self.critical.risk_level, "Critical")
+
+    def test_filter_by_one_risk_level(self):
+        self.client.force_authenticate(self.analyst)
+        response = self.client.get(self.list_url, {"risk_level": "Critical"})
+        self.assertEqual(self.names(response), ["customer-db"])
+
+    def test_filter_by_several_risk_levels(self):
+        self.client.force_authenticate(self.analyst)
+        response = self.client.get(self.list_url, {"risk_level": "high,critical"})
+        self.assertEqual(sorted(self.names(response)), ["customer-db", "public-site"])
+
+    def test_invalid_risk_level_is_rejected(self):
+        self.client.force_authenticate(self.analyst)
+        response = self.client.get(self.list_url, {"risk_level": "Extreme"})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_sort_by_highest_risk_first(self):
+        self.client.force_authenticate(self.analyst)
+        response = self.client.get(self.list_url, {"ordering": "-risk_score"})
+        self.assertEqual(self.names(response), ["customer-db", "public-site", "prod-api", "dev-box"])
+
+    def test_analyst_can_see_scores(self):
+        self.client.force_authenticate(self.analyst)
+        response = self.client.get(reverse("cloud-resource-detail", args=[self.critical.id]))
+        self.assertEqual(response.data["risk_score"], 100)
+
+    def test_analyst_cannot_change_risk_factors(self):
+        self.client.force_authenticate(self.analyst)
+        url = reverse("cloud-resource-detail", args=[self.critical.id])
+        response = self.client.patch(url, {"is_public": False})
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.critical.refresh_from_db()
+        self.assertTrue(self.critical.is_public)

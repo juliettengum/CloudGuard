@@ -4,7 +4,7 @@
 
 CloudGuard helps small security and IT teams keep track of their cloud resources, assess how risky each one is, and manage security incidents from detection through remediation, all in one place with a complete audit trail.
 
-> 🚧 **Status:** In active development. The backend API for managing cloud resources (US-02) and secure authentication with role-based access (US-01) are complete and tested. See the [project board](https://github.com/users/juliettengum/projects/1) for progress.
+> 🚧 **Status:** In active development. The backend API for managing cloud resources (US-02) secure authentication with role-based access (US-01), and risk scoring (US-04) are complete and tested. See the [project board](https://github.com/users/juliettengum/projects/1) for progress.
 
 ---
 
@@ -27,7 +27,7 @@ CloudGuard gives these teams a single, secure system to:
 | [US-01](https://github.com/juliettengum/CloudGuard/issues/1) | Secure User Authentication | ✅ Done |
 | [US-02](https://github.com/juliettengum/CloudGuard/issues/2) | Manage Cloud Resources | ✅ Done |
 | [US-03](https://github.com/juliettengum/CloudGuard/issues/3) | Run a Security Scan | Planned |
-| [US-04](https://github.com/juliettengum/CloudGuard/issues/4) | Calculate Resource Risk | Planned |
+| [US-04](https://github.com/juliettengum/CloudGuard/issues/4) | Calculate Resource Risk | ✅ Done |
 | [US-05](https://github.com/juliettengum/CloudGuard/issues/5) | Manage Security Incidents | Planned |
 | [US-06](https://github.com/juliettengum/CloudGuard/issues/6) | Assign Remediation Tasks | Planned |
 | [US-07](https://github.com/juliettengum/CloudGuard/issues/7) | View Security Dashboard | Planned |
@@ -146,10 +146,41 @@ All resource endpoints require authentication. Admins can use every endpoint; An
   "environment": "production",
   "status": "active",
   "description": "Public-facing web server",
+  "is_public": true,
+  "is_encrypted": true,
+  "has_sensitive_data": false,
+  "risk_score": 60,
+  "risk_level": "High",
   "created_at": "2026-11-20T15:00:00Z",
   "updated_at": "2026-11-20T15:00:00Z"
 }
 ```
+
+### Risk Scoring
+
+Every resource receives a risk score from 0 to 100, recalculated automatically whenever it changes. The score cannot be edited directly.
+
+| Risk factor | Points |
+|-------------|--------|
+| Publicly accessible (`is_public`) | 35 |
+| Production environment (staging: 10) | 25 |
+| Data not encrypted (`is_encrypted` is false) | 20 |
+| Holds sensitive data (`has_sensitive_data`) | 20 |
+
+| Score | Risk level |
+|-------|------------|
+| 0–24 | Low |
+| 25–49 | Medium |
+| 50–74 | High |
+| 75–100 | Critical |
+
+For safety, a resource is treated as **not encrypted** unless `is_encrypted` is set to `true`.
+
+**Filtering and sorting:**
+
+- `GET /api/resources/?risk_level=Critical` shows only Critical resources
+- `GET /api/resources/?risk_level=High,Critical` shows High and Critical resources
+- `GET /api/resources/?ordering=-risk_score` lists the riskiest resources first
 
 Allowed values: `resource_type` is one of `EC2`, `S3`, `RDS`, `LAMBDA`, `OTHER`; `environment` is one of `development`, `staging`, `production`; `status` is one of `active`, `inactive`, `maintenance`.
 
@@ -160,7 +191,7 @@ CloudGuard/
 └── backend/
     ├── accounts/        # Login, logout, roles and permissions (US-01)
     ├── config/          # Django project settings and URL routing
-    ├── resources/       # Cloud resource app: model, API, tests (US-02)
+    ├── resources/       # Cloud resources and risk scoring (US-02, US-04)
     ├── manage.py
     ├── requirements.txt
     └── .env.example     # Template for environment variables
@@ -168,11 +199,10 @@ CloudGuard/
 
 ## Roadmap
 
-1. Risk scoring for cloud resources (US-04)
-2. Incident management and remediation tasks (US-05, US-06)
-3. Security scanning of a real AWS account with a read-only role (US-03)
-4. Dashboard and audit trail (US-07, US-08)
-5. Frontend and cloud deployment
+1. Incident management and remediation tasks (US-05, US-06)
+2. Security scanning of a real AWS account with a read-only role (US-03)
+3. Dashboard and audit trail (US-07, US-08)
+4. Frontend and cloud deployment
 
 ## Author
 
