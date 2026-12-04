@@ -4,7 +4,7 @@
 
 CloudGuard helps small security and IT teams keep track of their cloud resources, assess how risky each one is, and manage security incidents from detection through remediation, all in one place with a complete audit trail.
 
-> 🚧 **Status:** In active development. The backend API for managing cloud resources (US-02) secure authentication with role-based access (US-01), risk scoring (US-04), incident management (US-05), remediation tasks (US-06), and the audit trail (US-08) are complete and tested. See the [project board](https://github.com/users/juliettengum/projects/1) for progress.
+> 🚧 **Status:** In active development. The backend API for managing cloud resources (US-02) secure authentication with role-based access (US-01), risk scoring (US-04), incident management (US-05), remediation tasks (US-06), the audit trail (US-08), and the security dashboard (US-07) are complete and tested. See the [project board](https://github.com/users/juliettengum/projects/1) for progress.
 
 ---
 
@@ -30,7 +30,7 @@ CloudGuard gives these teams a single, secure system to:
 | [US-04](https://github.com/juliettengum/CloudGuard/issues/4) | Calculate Resource Risk | ✅ Done |
 | [US-05](https://github.com/juliettengum/CloudGuard/issues/5) | Manage Security Incidents | ✅ Done |
 | [US-06](https://github.com/juliettengum/CloudGuard/issues/6) | Assign Remediation Tasks | ✅ Done |
-| [US-07](https://github.com/juliettengum/CloudGuard/issues/7) | View Security Dashboard | Planned |
+| [US-07](https://github.com/juliettengum/CloudGuard/issues/7) | View Security Dashboard | ✅ Done |
 | [US-08](https://github.com/juliettengum/CloudGuard/issues/8) | Maintain an Audit Trail | ✅ Done |
 
 ## Tech Stack
@@ -196,6 +196,15 @@ Admins break an incident into tasks and assign each one to a team member. Analys
 
 **Filtering:** `?assigned_to=me`, `?status=todo,in_progress`, `?incident=4`, `?overdue=true`.
 
+### Security Dashboard
+
+`GET /api/dashboard/` returns a security overview in one request, for Admins and Analysts:
+
+- **Resources:** total, counts by risk level and environment, public and unencrypted counts, and the five riskiest resources
+- **Incidents:** active incidents by severity, counts by status, unresolved Critical incidents, and average hours to resolve
+- **Tasks:** counts by status, overdue tasks, and the current user's open tasks
+- **Security activity (Admins only):** failed logins in the last 24 hours, the most targeted usernames, and recent data changes
+
 ### Audit Trail
 
 CloudGuard keeps a permanent record of every important action:
@@ -249,6 +258,7 @@ CloudGuard/
     ├── audit/           # Tamper-proof audit trail (US-08)
     ├── accounts/        # Login, logout, roles and permissions (US-01)
     ├── config/          # Django project settings and URL routing
+    ├── dashboard/       # Security dashboard summary (US-07)
     ├── incidents/       # Security incidents and remediation tasks (US-05, US-06)
     ├── resources/       # Cloud resources and risk scoring (US-02, US-04)
     ├── manage.py
@@ -258,9 +268,8 @@ CloudGuard/
 
 ## Roadmap
 
-1. Security dashboard (US-07)
-2. Security scanning of a real AWS account with a read-only role (US-03)
-3. Frontend and cloud deployment
+1. Security scanning of a real AWS account with a read-only role (US-03)
+2. Frontend and cloud deployment
 
 ## Author
 

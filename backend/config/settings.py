@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     'accounts',
     'incidents',
     'audit',
+    'dashboard',
 ]
 
 MIDDLEWARE = [

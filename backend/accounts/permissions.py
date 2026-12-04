@@ -58,3 +58,12 @@ class IsCloudGuardAdmin(BasePermission):
 
     def has_permission(self, request, view):
         return get_role(request.user) == ADMIN
+
+
+class HasCloudGuardRole(BasePermission):
+    """Any user with a CloudGuard role (Admin or Analyst)."""
+
+    message = "You do not have a CloudGuard role that allows this action."
+
+    def has_permission(self, request, view):
+        return get_role(request.user) is not None
