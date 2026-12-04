@@ -4,7 +4,7 @@
 
 CloudGuard helps small security and IT teams keep track of their cloud resources, assess how risky each one is, and manage security incidents from detection through remediation, all in one place with a complete audit trail.
 
-> 🚧 **Status:** In active development. The backend API for managing cloud resources (US-02) secure authentication with role-based access (US-01), risk scoring (US-04), incident management (US-05), remediation tasks (US-06), the audit trail (US-08), and the security dashboard (US-07) are complete and tested. See the [project board](https://github.com/users/juliettengum/projects/1) for progress.
+> ✅ **Status:** All 8 user stories are complete, with 137 automated tests. The backend API for managing cloud resources (US-02) secure authentication with role-based access (US-01), risk scoring (US-04), incident management (US-05), remediation tasks (US-06), the audit trail (US-08), and the security dashboard (US-07) are complete and tested. See the [project board](https://github.com/users/juliettengum/projects/1) for progress.
 
 ---
 
@@ -26,7 +26,7 @@ CloudGuard gives these teams a single, secure system to:
 |----|------------|--------|
 | [US-01](https://github.com/juliettengum/CloudGuard/issues/1) | Secure User Authentication | ✅ Done |
 | [US-02](https://github.com/juliettengum/CloudGuard/issues/2) | Manage Cloud Resources | ✅ Done |
-| [US-03](https://github.com/juliettengum/CloudGuard/issues/3) | Run a Security Scan | Planned |
+| [US-03](https://github.com/juliettengum/CloudGuard/issues/3) | Run a Security Scan | ✅ Done |
 | [US-04](https://github.com/juliettengum/CloudGuard/issues/4) | Calculate Resource Risk | ✅ Done |
 | [US-05](https://github.com/juliettengum/CloudGuard/issues/5) | Manage Security Incidents | ✅ Done |
 | [US-06](https://github.com/juliettengum/CloudGuard/issues/6) | Assign Remediation Tasks | ✅ Done |
@@ -40,7 +40,7 @@ CloudGuard gives these teams a single, secure system to:
 | Backend | Python, Django, Django REST Framework |
 | Database | SQLite (development) |
 | Frontend | Planned |
-| Cloud | Planned (AWS) |
+| Cloud | AWS (boto3): S3, EC2, RDS, Lambda |
 
 ## Security Practices
 
@@ -54,6 +54,7 @@ Because CloudGuard is a security tool, it follows secure development practices f
 - **Safe login errors:** a wrong password and an unknown username return the same message, so attackers cannot discover valid usernames.
 - **CSRF protection:** browser sessions must send a CSRF token to log out or change data.
 - **Read-only system fields:** IDs and timestamps cannot be changed through the API.
+- **Read-only cloud access:** the AWS scanner needs only the read-only `SecurityAudit` policy.
 - **Tamper-proof audit trail:** every change and login attempt is recorded permanently.
 - **Automated tests:** tests verify that unauthenticated users are blocked.
 
@@ -196,6 +197,35 @@ Admins break an incident into tasks and assign each one to a team member. Analys
 
 **Filtering:** `?assigned_to=me`, `?status=todo,in_progress`, `?incident=4`, `?overdue=true`.
 
+### Security Scanning
+
+CloudGuard can discover cloud resources automatically and check how exposed they are. A scan finds **S3 buckets, EC2 instances, RDS databases and Lambda functions**, checks whether each is **public** and **encrypted**, reads `Environment` and `DataClassification` tags, and adds or updates the resource in CloudGuard so its risk score reflects reality.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/scans/` | Run a scan (Admins only). Optional body: `{"mode": "demo"}` or `{"mode": "aws", "region": "us-east-1"}` |
+| GET | `/api/scans/` | Scan history (Admins and Analysts) |
+
+**Modes:**
+
+- **`demo`** (default) scans realistic sample data, so you can try CloudGuard without an AWS account.
+- **`aws`** scans a real AWS account. It only **reads** information and never changes anything.
+
+**Scan rules:** re-scanning updates existing resources instead of creating duplicates; resources added by hand are never touched; a sensitive-data flag set by a person is never cleared; untagged resources are treated as production (the safer assumption); and every change a scan makes appears in the audit trail.
+
+#### Setting up AWS scanning
+
+1. In the AWS console, create an IAM user for CloudGuard and attach **only** the AWS-managed **`SecurityAudit`** policy (read-only).
+2. Create an access key for that user.
+3. Add these lines to `backend/.env` (never commit this file):
+   ```
+   CLOUDGUARD_SCAN_MODE=aws
+   CLOUDGUARD_AWS_REGION=us-east-1
+   AWS_ACCESS_KEY_ID=your-access-key-id
+   AWS_SECRET_ACCESS_KEY=your-secret-access-key
+   ```
+4. Restart the server and send `POST /api/scans/`.
+
 ### Security Dashboard
 
 `GET /api/dashboard/` returns a security overview in one request, for Admins and Analysts:
@@ -260,6 +290,7 @@ CloudGuard/
     ├── config/          # Django project settings and URL routing
     ├── dashboard/       # Security dashboard summary (US-07)
     ├── incidents/       # Security incidents and remediation tasks (US-05, US-06)
+    ├── scanning/        # Demo and AWS security scanners (US-03)
     ├── resources/       # Cloud resources and risk scoring (US-02, US-04)
     ├── manage.py
     ├── requirements.txt
@@ -268,8 +299,10 @@ CloudGuard/
 
 ## Roadmap
 
-1. Security scanning of a real AWS account with a read-only role (US-03)
-2. Frontend and cloud deployment
+1. Web frontend for the dashboard, resources and incidents
+2. Cloud deployment (for example, AWS Elastic Beanstalk or App Runner)
+3. Scheduled automatic scans and alerts for new Critical resources
+4. Link open incidents to resource risk scores
 
 ## Author
 

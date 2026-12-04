@@ -59,6 +59,17 @@ class CloudResource(models.Model):
         help_text="Does the resource store sensitive or confidential data?",
     )
 
+    # Set when the resource was discovered by a security scan (US-03).
+    cloud_id = models.CharField(
+        max_length=255,
+        unique=True,
+        null=True,
+        blank=True,
+        editable=False,
+        help_text="The resource's ID in the cloud provider, e.g. an AWS ARN.",
+    )
+    last_scanned_at = models.DateTimeField(null=True, blank=True, editable=False)
+
     # Calculated automatically on save; never edited directly.
     risk_score = models.PositiveSmallIntegerField(default=0, editable=False)
     risk_level = models.CharField(

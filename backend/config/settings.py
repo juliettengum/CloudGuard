@@ -59,6 +59,7 @@ INSTALLED_APPS = [
     'incidents',
     'audit',
     'dashboard',
+    'scanning',
 ]
 
 MIDDLEWARE = [
@@ -156,6 +157,12 @@ REST_FRAMEWORK = {
         "login": os.environ.get("CLOUDGUARD_LOGIN_RATE", "5/minute"),
     },
 }
+
+# Security scanning (US-03)
+# "demo" uses sample data; "aws" scans the AWS account whose credentials are in the
+# environment (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY). Use a read-only IAM user.
+CLOUDGUARD_SCAN_MODE = os.environ.get("CLOUDGUARD_SCAN_MODE", "demo")
+CLOUDGUARD_AWS_REGION = os.environ.get("CLOUDGUARD_AWS_REGION", "us-east-1")
 
 # Redirect users to the CloudGuard API after login
 LOGIN_REDIRECT_URL = "/api/resources/"

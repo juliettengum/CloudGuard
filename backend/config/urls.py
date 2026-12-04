@@ -24,6 +24,7 @@ urlpatterns = [
     path("api/", include("incidents.urls")),
     path("api/", include("audit.urls")),
     path("api/", include("dashboard.urls")),
+    path("api/", include("scanning.urls")),
     path("api/auth/", include("accounts.urls")),
     path("api-auth/", include("rest_framework.urls")),
 ]

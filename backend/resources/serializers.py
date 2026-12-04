@@ -19,6 +19,8 @@ class CloudResourceSerializer(serializers.ModelSerializer):
             "has_sensitive_data",
             "risk_score",
             "risk_level",
+            "cloud_id",
+            "last_scanned_at",
             "created_at",
             "updated_at",
         ]
@@ -26,6 +28,8 @@ class CloudResourceSerializer(serializers.ModelSerializer):
             "id",
             "risk_score",
             "risk_level",
+            "cloud_id",
+            "last_scanned_at",
             "created_at",
             "updated_at",
         ]
