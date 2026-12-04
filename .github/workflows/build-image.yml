@@ -1,0 +1,36 @@
+name: Build image for AWS
+
+# Builds the CloudGuard container and pushes it to Amazon ECR.
+# Runs only when started by hand (Actions tab > Build image for AWS > Run workflow).
+# Setup steps are in DEPLOYMENT.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # lets GitHub sign in to AWS without storing access keys
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign in to AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Sign in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/cloudguard
+        run: |
+          docker build -t "$IMAGE:latest" -t "$IMAGE:${GITHUB_SHA::7}" backend
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:${GITHUB_SHA::7}"
+          echo "Pushed $IMAGE:latest" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,43 @@
+{% extends "web/base.html" %}
+{% block title %}Incident{% endblock %}
+{% block heading %}<a href="{% url 'web:incidents' %}" class="back">Incidents</a> / <span id="title">Incident</span>{% endblock %}
+{% block actions %}{% if role == "Admin" %}<button class="danger" id="delete">Delete</button>{% endif %}{% endblock %}
+{% block content %}
+<section class="grid-2">
+  <div class="card">
+    <h2>Details</h2>
+    <p id="description" class="prewrap"></p>
+    <dl class="details">
+      <dt>Resource</dt><dd id="resource"></dd>
+      <dt>Severity</dt><dd id="severity"></dd>
+      <dt>Status</dt><dd id="status"></dd>
+      <dt>Reported by</dt><dd id="reported"></dd>
+      <dt>Resolved</dt><dd id="resolved"></dd>
+    </dl>
+    <div id="resolution-box" hidden><h3>Resolution</h3><p id="resolution" class="prewrap"></p></div>
+  </div>
+  <div class="card">
+    <h2>Workflow</h2>
+    <ol class="workflow" id="workflow"><li data-step="open">Open</li><li data-step="investigating">Investigating</li><li data-step="resolved">Resolved</li><li data-step="closed">Closed</li></ol>
+    <div id="next-actions" class="actions"></div>
+    <form id="resolve-form" hidden>
+      <label>Resolution notes (required)<textarea name="resolution_notes" rows="3" required></textarea></label>
+      <button class="primary" type="submit">Mark resolved</button>
+    </form>
+  </div>
+</section>
+<section class="card">
+  <div class="card-header"><h2>Remediation tasks</h2>{% if role == "Admin" %}<button data-toggle="task-form">Add task</button>{% endif %}</div>
+  {% if role == "Admin" %}
+  <form id="task-form" class="form-grid" hidden>
+    <label class="wide">Task<input name="title" required maxlength="200"></label>
+    <label>Assign to<select name="assigned_to" id="assignee-select" required></select></label>
+    <label>Due date<input type="date" name="due_date"></label>
+    <div class="wide"><button class="primary" type="submit">Assign task</button></div>
+  </form>
+  {% endif %}
+  <table><thead><tr><th>Task</th><th>Assigned to</th><th>Due</th><th>Status</th></tr></thead><tbody id="tasks"></tbody></table>
+  <p class="empty" id="no-tasks" hidden>No tasks yet.</p>
+</section>
+{% endblock %}
+{% block script %}<script>CG.pages.incidentDetail({{ incident_id }});</script>{% endblock %}

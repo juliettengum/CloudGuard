@@ -115,7 +115,9 @@ class DashboardTests(APITestCase):
         self.assertEqual(incidents["unresolved_critical"], 1)
 
     def test_average_time_to_resolve(self):
-        self.assertEqual(self.get_dashboard(self.analyst)["incidents"]["average_hours_to_resolve"], 6.0)
+        incidents = self.get_dashboard(self.analyst)["incidents"]
+        self.assertEqual(incidents["average_hours_to_resolve"], 6.0)
+        self.assertEqual(incidents["average_minutes_to_resolve"], 360)
 
     # --- Tasks ------------------------------------------------------------------
     def test_task_summary(self):

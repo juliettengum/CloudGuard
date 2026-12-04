@@ -1,0 +1,39 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CloudGuard{% endblock %} · CloudGuard</title>
+  <link rel="icon" href="{% static 'web/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'web/app.css' %}">
+</head>
+<body data-role="{{ role }}" data-username="{{ request.user.username }}" data-user-id="{{ request.user.id }}">
+  <aside class="sidebar">
+    <a class="brand" href="{% url 'web:dashboard' %}">
+      <img src="{% static 'web/favicon.svg' %}" alt="" width="28" height="28"> CloudGuard
+    </a>
+    <nav>
+      {% url 'web:dashboard' as u %}<a href="{{ u }}" class="{% if request.path == u %}active{% endif %}">Dashboard</a>
+      {% url 'web:resources' as u %}<a href="{{ u }}" class="{% if request.path == u %}active{% endif %}">Resources</a>
+      {% url 'web:incidents' as u %}<a href="{{ u }}" class="{% if u in request.path %}active{% endif %}">Incidents</a>
+      {% url 'web:tasks' as u %}<a href="{{ u }}" class="{% if request.path == u %}active{% endif %}">Tasks</a>
+      {% url 'web:scans' as u %}<a href="{{ u }}" class="{% if request.path == u %}active{% endif %}">Scans</a>
+      {% if role == "Admin" %}{% url 'web:audit' as u %}<a href="{{ u }}" class="{% if request.path == u %}active{% endif %}">Audit log</a>{% endif %}
+    </nav>
+    <div class="user">
+      <div><strong>{{ request.user.username }}</strong><span class="muted">{{ role }}</span></div>
+      <form method="post" action="{% url 'web:logout' %}">{% csrf_token %}<button class="link">Log out</button></form>
+    </div>
+  </aside>
+  <main>
+    <header class="page-header">
+      <h1>{% block heading %}{% endblock %}</h1>
+      <div class="header-actions">{% block actions %}{% endblock %}</div>
+    </header>
+    <div id="message" class="message" role="alert" hidden></div>
+    {% block content %}{% endblock %}
+  </main>
+  <script src="{% static 'web/app.js' %}"></script>
+  {% block script %}{% endblock %}
+</body>
+</html>

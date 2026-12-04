@@ -1,0 +1,43 @@
+{% extends "web/base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block heading %}Security dashboard{% endblock %}
+{% block actions %}<span class="muted" id="generated"></span>{% endblock %}
+{% block content %}
+<section class="tiles">
+  <a class="tile" href="{% url 'web:resources' %}"><span class="tile-label">Cloud resources</span><span class="tile-value" id="t-resources">–</span></a>
+  <a class="tile critical" href="{% url 'web:resources' %}?risk_level=Critical"><span class="tile-label">Critical resources</span><span class="tile-value" id="t-critical">–</span></a>
+  <a class="tile" href="{% url 'web:incidents' %}?status=open,investigating"><span class="tile-label">Active incidents</span><span class="tile-value" id="t-incidents">–</span></a>
+  <a class="tile warning" href="{% url 'web:tasks' %}?overdue=true"><span class="tile-label">Overdue tasks</span><span class="tile-value" id="t-overdue">–</span></a>
+  <a class="tile" href="{% url 'web:tasks' %}?assigned_to=me"><span class="tile-label">My open tasks</span><span class="tile-value" id="t-mytasks">–</span></a>
+</section>
+<section class="grid-2">
+  <div class="card"><h2>Resources by risk level</h2><div id="chart-risk" class="bars"></div></div>
+  <div class="card"><h2>Active incidents by severity</h2><div id="chart-severity" class="bars"></div>
+    <p class="muted small" id="mttr"></p></div>
+</section>
+<section class="grid-2">
+  <div class="card"><h2>Riskiest resources</h2>
+    <table><thead><tr><th>Resource</th><th>Score</th><th>Level</th></tr></thead><tbody id="top-riskiest"></tbody></table>
+  </div>
+  <div class="card"><h2>Exposure</h2>
+    <dl class="stats">
+      <div><dt>Publicly accessible</dt><dd id="s-public">–</dd></div>
+      <div><dt>Not encrypted</dt><dd id="s-unencrypted">–</dd></div>
+      <div><dt>In production</dt><dd id="s-production">–</dd></div>
+      <div><dt>Unresolved Critical incidents</dt><dd id="s-unresolved">–</dd></div>
+    </dl>
+  </div>
+</section>
+{% if role == "Admin" %}
+<section class="card">
+  <h2>Security activity (last 24 hours)</h2>
+  <dl class="stats">
+    <div><dt>Failed logins</dt><dd id="a-failed">–</dd></div>
+    <div><dt>Data changes</dt><dd id="a-changes">–</dd></div>
+  </dl>
+  <h3>Most targeted usernames</h3>
+  <table><thead><tr><th>Username</th><th>Failed attempts</th></tr></thead><tbody id="a-targeted"></tbody></table>
+</section>
+{% endif %}
+{% endblock %}
+{% block script %}<script>CG.pages.dashboard();</script>{% endblock %}

@@ -390,3 +390,34 @@ class TaskFilterTests(RemediationTaskTestBase):
 
     def test_invalid_filter_is_rejected(self):
         self.assertEqual(self.client.get(self.tasks_url, {"overdue": "maybe"}).status_code, 400)
+
+
+class CaseInsensitiveInputTests(IncidentTestBase):
+    """Users can type choices in any capitalization."""
+
+    def test_severity_and_status_accept_any_capitalization(self):
+        self.client.force_authenticate(self.analyst)
+        response = self.client.post(self.list_url, {
+            "title": "Test", "description": "-", "resource": self.resource.id, "severity": "critical",
+        }, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["severity"], "Critical")
+        incident = Incident.objects.get(id=response.data["id"])
+        response = self.change_status(incident, "INVESTIGATING")
+        self.assertEqual(response.data["status"], "investigating")
+
+    def test_resource_fields_accept_any_capitalization(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(reverse("cloud-resource-list"), {
+            "name": "x", "resource_type": "s3", "environment": "Production", "status": "ACTIVE",
+        }, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual((response.data["resource_type"], response.data["environment"], response.data["status"]),
+                         ("S3", "production", "active"))
+
+    def test_unknown_values_are_still_rejected(self):
+        self.client.force_authenticate(self.analyst)
+        response = self.client.post(self.list_url, {
+            "title": "Test", "description": "-", "resource": self.resource.id, "severity": "extreme",
+        }, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

@@ -1,0 +1,8 @@
+# Never copy secrets or local data into the container image
+.env
+db.sqlite3
+.venv/
+venv/
+__pycache__/
+*.pyc
+staticfiles/

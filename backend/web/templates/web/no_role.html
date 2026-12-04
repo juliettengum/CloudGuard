@@ -1,0 +1,12 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>No access · CloudGuard</title><link rel="stylesheet" href="{% static 'web/app.css' %}"></head>
+<body class="login-page">
+  <div class="login-card">
+    <h2>No CloudGuard role</h2>
+    <p>Your account (<strong>{{ request.user.username }}</strong>) does not have a CloudGuard role yet.
+       Ask an Admin to add you to the <strong>Admin</strong> or <strong>Analyst</strong> group.</p>
+    <form method="post" action="{% url 'web:logout' %}">{% csrf_token %}<button class="primary">Log out</button></form>
+  </div>
+</body>
+</html>

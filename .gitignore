@@ -22,3 +22,5 @@ build/
 # Editor and operating system files
 .vscode/
 .DS_Store
+# Collected static files (python manage.py collectstatic)
+staticfiles/

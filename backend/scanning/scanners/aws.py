@@ -68,6 +68,10 @@ class AwsScanner:
             raise ScanError(f"AWS returned an error: {code or exc}") from exc
         except BotoCoreError as exc:
             raise ScanError(f"Could not connect to AWS: {exc}") from exc
+        except ScanError:
+            raise
+        except Exception as exc:  # Unexpected responses (for example, a network proxy) must not crash the app.
+            raise ScanError(f"Unexpected error while scanning AWS: {type(exc).__name__}") from exc
 
     # --- S3 -----------------------------------------------------------------------
     def scan_s3(self):

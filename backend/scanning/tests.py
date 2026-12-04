@@ -162,6 +162,16 @@ class AwsScannerTests(SimpleTestCase):
         with self.assertRaisesMessage(ScanError, "No AWS credentials"):
             scanner.scan()
 
+    def test_unreadable_aws_response_gives_helpful_message(self):
+        """For example, a network proxy returning a web page instead of AWS data."""
+        from botocore.parsers import ResponseParserError
+
+        scanner = AwsScanner(client_factory=lambda service: mock.Mock(
+            get_caller_identity=mock.Mock(side_effect=ResponseParserError("invalid XML"))
+        ))
+        with self.assertRaisesMessage(ScanError, "Unexpected error while scanning AWS"):
+            scanner.scan()
+
     def test_tag_rules(self):
         self.assertEqual(environment_from_tags({"Environment": "Prod"}), "production")
         self.assertEqual(environment_from_tags({"Environment": "test"}), "development")
@@ -255,6 +265,15 @@ class ScanAPITests(APITestCase):
         self.assertEqual(response.data["status"], "failed")
         self.assertIn("No AWS credentials", response.data["error_message"])
         self.assertEqual(CloudResource.objects.count(), 0)
+
+    def test_unexpected_error_is_recorded_not_crashed(self):
+        with mock.patch("scanning.scanners.demo.DemoScanner.scan", side_effect=RuntimeError("boom")), \
+                self.assertLogs("scanning.service", level="ERROR"):
+            response = self.start_scan(mode="demo")
+        self.assertEqual(response.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertEqual(response.data["status"], "failed")
+        self.assertNotIn("boom", response.data["error_message"])  # internal details stay in the server log
+        self.assertEqual(ScanRun.objects.get().status, "failed")
 
     def test_aws_scan_end_to_end(self):
         aws = FakeAws()

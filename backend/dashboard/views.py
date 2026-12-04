@@ -65,6 +65,7 @@ class DashboardView(APIView):
             "by_status": count_by(incidents, "status", Incident.STATUSES),
             "unresolved_critical": active.filter(severity="Critical").count(),
             "average_hours_to_resolve": round(average.total_seconds() / 3600, 1) if average else None,
+            "average_minutes_to_resolve": round(average.total_seconds() / 60) if average else None,
         }
 
     def task_summary(self, user):

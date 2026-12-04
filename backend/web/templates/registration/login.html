@@ -1,0 +1,22 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in · CloudGuard</title>
+  <link rel="icon" href="{% static 'web/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'web/app.css' %}">
+</head>
+<body class="login-page">
+  <form method="post" class="login-card">
+    {% csrf_token %}
+    <div class="brand"><img src="{% static 'web/favicon.svg' %}" alt="" width="36" height="36"> CloudGuard</div>
+    <p class="muted">Cloud security incident and resource management</p>
+    {% if form.non_field_errors %}<div class="message error">{{ form.non_field_errors.0 }}</div>{% endif %}
+    <label>Username<input type="text" name="username" autofocus required autocomplete="username" value="{{ form.username.value|default:'' }}"></label>
+    <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="primary" type="submit">Log in</button>
+  </form>
+</body>
+</html>

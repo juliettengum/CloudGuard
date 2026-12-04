@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from config.fields import CaseInsensitiveChoiceField
+
 from .models import ScanRun
 
 
@@ -26,6 +28,6 @@ class ScanRunSerializer(serializers.ModelSerializer):
 
 
 class StartScanSerializer(serializers.Serializer):
-    mode = serializers.ChoiceField(choices=ScanRun.MODES, required=False)
+    mode = CaseInsensitiveChoiceField(choices=ScanRun.MODES, required=False)
     region = serializers.RegexField(r"^[a-z]{2}(-[a-z]+)+-\d$", required=False,
                                     error_messages={"invalid": "Use an AWS region such as us-east-1."})

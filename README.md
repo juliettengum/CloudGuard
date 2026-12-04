@@ -1,10 +1,14 @@
 # CloudGuard
 
+[![Tests](https://github.com/juliettengum/CloudGuard/actions/workflows/tests.yml/badge.svg)](https://github.com/juliettengum/CloudGuard/actions/workflows/tests.yml)
+
 **A full-stack cloud security incident and resource management platform.**
 
-CloudGuard helps small security and IT teams keep track of their cloud resources, assess how risky each one is, and manage security incidents from detection through remediation, all in one place with a complete audit trail.
+CloudGuard helps small security and IT teams keep track of their cloud resources, see how risky each one is, and manage security incidents from detection through remediation, all in one place with a tamper-proof audit trail.
 
-> ✅ **Status:** All 8 user stories are complete, with 137 automated tests. The backend API for managing cloud resources (US-02) secure authentication with role-based access (US-01), risk scoring (US-04), incident management (US-05), remediation tasks (US-06), the audit trail (US-08), and the security dashboard (US-07) are complete and tested. See the [project board](https://github.com/users/juliettengum/projects/1) for progress.
+![CloudGuard security dashboard](docs/screenshots/dashboard.png)
+
+> ✅ **Status:** All 8 user stories are complete, with a web interface, a REST API and 162 automated tests that run on every push. See the [project board](https://github.com/users/juliettengum/projects/1).
 
 ---
 
@@ -14,11 +18,11 @@ Small organizations often run workloads across many cloud services (servers, sto
 
 CloudGuard gives these teams a single, secure system to:
 
-- Keep an inventory of cloud resources across environments
-- Identify and score risky resources
-- Record and manage security incidents
-- Assign and track remediation work
-- Prove what happened with an audit trail
+- Discover cloud resources automatically and score how risky each one is
+- Record security incidents and move them through a controlled workflow
+- Assign remediation work and track what is overdue
+- See the overall security picture on one dashboard
+- Prove what happened with a permanent audit trail
 
 ## Features (User Stories)
 
@@ -33,30 +37,74 @@ CloudGuard gives these teams a single, secure system to:
 | [US-07](https://github.com/juliettengum/CloudGuard/issues/7) | View Security Dashboard | ✅ Done |
 | [US-08](https://github.com/juliettengum/CloudGuard/issues/8) | Maintain an Audit Trail | ✅ Done |
 
+## Demo Walkthrough
+
+This five-minute walkthrough shows a complete security response cycle: **detect → report → investigate → assign → fix → verify → close**.
+
+1. **Scan.** As an Admin, open **Scans** and run a **Demo** scan. CloudGuard discovers six cloud resources and scores them. One, `acme-customer-exports`, is **Critical (100)**: it is public, unencrypted, in production and holds customer data.
+
+   ![Scan history](docs/screenshots/scans.png)
+
+2. **Review risk.** Open **Resources**, sorted by highest risk. Each score is explained by its risk factors.
+
+   ![Cloud resources](docs/screenshots/resources.png)
+
+3. **Report and investigate.** Open **Incidents → Report incident** for the Critical bucket, then click **Start investigating**. Incidents cannot skip steps.
+
+   ![Security incidents](docs/screenshots/incidents.png)
+
+4. **Assign the fix.** On the incident, **Add task** for each piece of work and assign it to an analyst with a due date. Overdue tasks are highlighted.
+
+   ![Incident with remediation tasks](docs/screenshots/incident-detail.png)
+
+5. **Try to close too early.** Click **Resolve…** while tasks are still open: CloudGuard refuses, because an incident cannot be resolved until all its remediation work is done.
+6. **Fix it.** Log in as the analyst, open **Tasks → My tasks** and mark the work **Done**. As the Admin, untick **Public** and tick **Encrypted** on the resource: its score drops from 100 to 45.
+7. **Resolve and close.** Resolve the incident with notes on what was done, then close it. The dashboard updates, including the average time to resolve.
+8. **Verify.** Open the **Audit log**: every step is recorded with who did it, when, from which IP address, and the old and new values.
+
+   ![Audit log](docs/screenshots/audit-log.png)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser["Web interface<br/>(HTML + JavaScript)"] -- "session + CSRF" --> API
+    Client["API clients"] -- JSON --> API
+    subgraph Django["Django application"]
+        API["REST API<br/>(Django REST Framework)"] --> Perms["Roles and permissions"]
+        Perms --> Apps["resources · incidents · scanning · dashboard"]
+        Apps -- "signals" --> Audit["Tamper-proof audit trail"]
+    end
+    Apps --> DB[("SQLite / PostgreSQL")]
+    Audit --> DB
+    Apps -- "read-only boto3" --> AWS["AWS: S3, EC2, RDS, Lambda"]
+```
+
+The web pages are thin HTML shells that load their data from the same REST API, so the browser and API clients follow exactly the same permission and validation rules.
+
 ## Tech Stack
 
 | Layer | Technology |
 |-------|------------|
-| Backend | Python, Django, Django REST Framework |
-| Database | SQLite (development) |
-| Frontend | Planned |
-| Cloud | AWS (boto3): S3, EC2, RDS, Lambda |
+| Backend | Python 3.12, Django 6.1, Django REST Framework |
+| Frontend | Django templates, vanilla JavaScript, CSS (no build step) |
+| Database | SQLite (development), PostgreSQL via `DATABASE_URL` (production) |
+| Cloud scanning | AWS SDK for Python (boto3): S3, EC2, RDS, Lambda |
+| Production | Gunicorn, WhiteNoise, Docker, Amazon ECS Express Mode |
+| Quality | 162 automated tests, GitHub Actions on every push |
 
 ## Security Practices
 
-Because CloudGuard is a security tool, it follows secure development practices from the start:
+Because CloudGuard is a security tool, it follows secure development practices throughout:
 
-- **No secrets in code:** the Django secret key and other settings are loaded from environment variables (`.env`), which is excluded from Git.
-- **Debug off by default:** debug mode must be enabled explicitly for local development.
-- **Authentication required:** every resource endpoint requires a logged-in user.
-- **Role-based access control:** Admins have full access; Analysts are read-only; users without a role get no access (least privilege).
-- **Login rate limiting:** each client gets 5 login attempts per minute, which slows down password-guessing attacks.
-- **Safe login errors:** a wrong password and an unknown username return the same message, so attackers cannot discover valid usernames.
-- **CSRF protection:** browser sessions must send a CSRF token to log out or change data.
-- **Read-only system fields:** IDs and timestamps cannot be changed through the API.
-- **Read-only cloud access:** the AWS scanner needs only the read-only `SecurityAudit` policy.
-- **Tamper-proof audit trail:** every change and login attempt is recorded permanently.
-- **Automated tests:** tests verify that unauthenticated users are blocked.
+- **No secrets in code:** the secret key and credentials are loaded from environment variables (`.env`), which is excluded from Git. A test fails if a real key is ever put in `.env.example`.
+- **Least privilege:** Admins have full access, Analysts are mostly read-only (they can report incidents and update their own tasks), and users without a role get no access.
+- **Login protection:** 5 login attempts per minute per client on every login page and the API, with identical errors for wrong passwords and unknown usernames.
+- **Tamper-proof audit trail:** every change and login attempt is recorded permanently and cannot be edited or deleted.
+- **Safe defaults:** resources count as unencrypted until confirmed, and untagged scanned resources count as production.
+- **Web protections:** CSRF tokens on every change, all user content escaped against cross-site scripting (XSS), clickjacking protection, and no redirects to other sites after login.
+- **Production hardening:** HTTPS redirect, secure cookies and HSTS; the app refuses to start with debug mode on in production; the container runs as a non-root user.
+- **Read-only cloud access:** the AWS scanner needs only the read-only `SecurityAudit` policy, and GitHub deploys with short-lived OIDC credentials instead of stored keys.
 
 ## Getting Started
 
@@ -73,17 +121,17 @@ git clone https://github.com/juliettengum/CloudGuard.git
 cd CloudGuard/backend
 
 # 2. Create and activate a virtual environment
-python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
+python -m venv .venv
+source .venv/bin/activate        # Windows (Git Bash): source .venv/Scripts/activate
 
 # 3. Install dependencies
 pip install -r requirements.txt
 
 # 4. Set up environment variables
-cp .env.example .env            # Windows: copy .env.example .env
+cp .env.example .env             # Windows (Command Prompt): copy .env.example .env
 ```
 
-Generate a secret key and paste it into `.env` as the value of `DJANGO_SECRET_KEY`:
+Generate a secret key and paste it into **`.env`** (not `.env.example`) as the value of `DJANGO_SECRET_KEY`:
 
 ```bash
 python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
@@ -98,7 +146,7 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Then log in through the browsable API at <http://127.0.0.1:8000/api-auth/login/>, or send a POST request to `/api/auth/login/`.
+Open <http://127.0.0.1:8000/> and log in. Then go to **Scans** and run a **Demo** scan to load sample data.
 
 ### User Roles
 
@@ -106,8 +154,8 @@ CloudGuard has two roles, created automatically by `python manage.py migrate`:
 
 | Role | Access |
 |------|--------|
-| Admin | View, create, update and delete resources |
-| Analyst | View resources only |
+| Admin | Everything: manage resources, run scans, assign tasks, delete records, view the audit log |
+| Analyst | View resources, incidents, tasks and scans; report and update incidents; update their own tasks |
 
 Assign a role in the Django admin (<http://127.0.0.1:8000/admin/>): open **Users**, select a user, and add them to the **Admin** or **Analyst** group. Superusers are always treated as Admins.
 
@@ -117,7 +165,15 @@ Assign a role in the Django admin (<http://127.0.0.1:8000/admin/>): open **Users
 python manage.py test
 ```
 
-## API Endpoints
+The same tests run automatically on GitHub for every push.
+
+## Deployment
+
+CloudGuard is ready to deploy as a container on AWS. See **[DEPLOYMENT.md](DEPLOYMENT.md)** for step-by-step instructions using Amazon ECS Express Mode, including a budget alert, database options and a production security checklist.
+
+## API Reference
+
+Everything in the web interface is also available through the REST API. Explore it in the browser at <http://127.0.0.1:8000/api/resources/> (Django REST Framework's browsable API).
 
 ### Authentication
 
@@ -125,6 +181,7 @@ python manage.py test
 |--------|----------|-------------|
 | POST | `/api/auth/login/` | Log in with `username` and `password`; returns the user's role. Limited to 5 attempts per minute. |
 | POST | `/api/auth/logout/` | Log out (requires login) |
+| GET | `/api/auth/users/` | Active users with a role, for assigning tasks (Admins only) |
 
 ### Cloud Resources
 
@@ -231,7 +288,7 @@ CloudGuard can discover cloud resources automatically and check how exposed they
 `GET /api/dashboard/` returns a security overview in one request, for Admins and Analysts:
 
 - **Resources:** total, counts by risk level and environment, public and unencrypted counts, and the five riskiest resources
-- **Incidents:** active incidents by severity, counts by status, unresolved Critical incidents, and average hours to resolve
+- **Incidents:** active incidents by severity, counts by status, unresolved Critical incidents, and average time to resolve
 - **Tasks:** counts by status, overdue tasks, and the current user's open tasks
 - **Security activity (Admins only):** failed logins in the last 24 hours, the most targeted usernames, and recent data changes
 
@@ -278,20 +335,25 @@ For safety, a resource is treated as **not encrypted** unless `is_encrypted` is 
 - `GET /api/resources/?risk_level=High,Critical` shows High and Critical resources
 - `GET /api/resources/?ordering=-risk_score` lists the riskiest resources first
 
-Allowed values: `resource_type` is one of `EC2`, `S3`, `RDS`, `LAMBDA`, `OTHER`; `environment` is one of `development`, `staging`, `production`; `status` is one of `active`, `inactive`, `maintenance`.
+Allowed values (any capitalization is accepted): `resource_type` is one of `EC2`, `S3`, `RDS`, `LAMBDA`, `OTHER`; `environment` is one of `development`, `staging`, `production`; `status` is one of `active`, `inactive`, `maintenance`.
 
 ## Project Structure
 
 ```
 CloudGuard/
+├── .github/workflows/   # Automatic tests; build image for AWS
+├── docs/screenshots/    # Screenshots used in this README
+├── DEPLOYMENT.md        # AWS deployment guide
 └── backend/
-    ├── audit/           # Tamper-proof audit trail (US-08)
     ├── accounts/        # Login, logout, roles and permissions (US-01)
-    ├── config/          # Django project settings and URL routing
+    ├── audit/           # Tamper-proof audit trail (US-08)
+    ├── config/          # Settings, URL routing, shared helpers
     ├── dashboard/       # Security dashboard summary (US-07)
     ├── incidents/       # Security incidents and remediation tasks (US-05, US-06)
-    ├── scanning/        # Demo and AWS security scanners (US-03)
     ├── resources/       # Cloud resources and risk scoring (US-02, US-04)
+    ├── scanning/        # Demo and AWS security scanners (US-03)
+    ├── web/             # Web interface: pages, JavaScript, styles
+    ├── Dockerfile       # Production container
     ├── manage.py
     ├── requirements.txt
     └── .env.example     # Template for environment variables
@@ -299,10 +361,10 @@ CloudGuard/
 
 ## Roadmap
 
-1. Web frontend for the dashboard, resources and incidents
-2. Cloud deployment (for example, AWS Elastic Beanstalk or App Runner)
-3. Scheduled automatic scans and alerts for new Critical resources
-4. Link open incidents to resource risk scores
+1. Scheduled automatic scans, with alerts for newly Critical resources
+2. Link open incidents to resource risk scores
+3. Scan more AWS services (for example IAM users without MFA, open security groups)
+4. Multi-factor authentication for CloudGuard users
 
 ## Author
 

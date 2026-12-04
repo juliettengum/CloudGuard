@@ -1,0 +1,31 @@
+{% extends "web/base.html" %}
+{% block title %}Resources{% endblock %}
+{% block heading %}Cloud resources{% endblock %}
+{% block actions %}{% if role == "Admin" %}<button class="primary" data-toggle="add-form">Add resource</button>{% endif %}{% endblock %}
+{% block content %}
+{% if role == "Admin" %}
+<form id="add-form" class="card form-grid" hidden>
+  <h2>New resource</h2>
+  <label>Name<input name="name" required maxlength="150"></label>
+  <label>Type<select name="resource_type"><option value="EC2">EC2 instance</option><option value="S3">S3 bucket</option><option value="RDS">RDS database</option><option value="LAMBDA">Lambda function</option><option value="OTHER">Other</option></select></label>
+  <label>Environment<select name="environment"><option value="production">Production</option><option value="staging">Staging</option><option value="development">Development</option></select></label>
+  <label class="wide">Description<input name="description"></label>
+  <label class="check"><input type="checkbox" name="is_public"> Publicly accessible</label>
+  <label class="check"><input type="checkbox" name="is_encrypted"> Encrypted</label>
+  <label class="check"><input type="checkbox" name="has_sensitive_data"> Holds sensitive data</label>
+  <div class="wide"><button class="primary" type="submit">Save resource</button></div>
+</form>
+{% endif %}
+<div class="filters">
+  <label>Risk level <select id="filter-risk"><option value="">All</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select></label>
+  <label>Sort <select id="sort"><option value="-risk_score">Highest risk first</option><option value="name">Name</option><option value="-created_at">Newest</option></select></label>
+</div>
+<div class="card table-card">
+  <table>
+    <thead><tr><th>Resource</th><th>Type</th><th>Environment</th><th>Public</th><th>Encrypted</th><th>Sensitive</th><th>Risk</th>{% if role == "Admin" %}<th></th>{% endif %}</tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="empty" id="empty" hidden>No resources found. {% if role == "Admin" %}Run a <a href="{% url 'web:scans' %}">scan</a> or add one.{% endif %}</p>
+</div>
+{% endblock %}
+{% block script %}<script>CG.pages.resources();</script>{% endblock %}

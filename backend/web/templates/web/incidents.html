@@ -1,0 +1,26 @@
+{% extends "web/base.html" %}
+{% block title %}Incidents{% endblock %}
+{% block heading %}Security incidents{% endblock %}
+{% block actions %}<button class="primary" data-toggle="add-form">Report incident</button>{% endblock %}
+{% block content %}
+<form id="add-form" class="card form-grid" hidden>
+  <h2>Report an incident</h2>
+  <label class="wide">Title<input name="title" required maxlength="200"></label>
+  <label class="wide">What happened?<textarea name="description" required rows="3"></textarea></label>
+  <label>Affected resource<select name="resource" id="resource-select" required></select></label>
+  <label>Severity<select name="severity"><option>Critical</option><option selected>High</option><option>Medium</option><option>Low</option></select></label>
+  <div class="wide"><button class="primary" type="submit">Report incident</button></div>
+</form>
+<div class="filters">
+  <label>Status <select id="filter-status"><option value="">All</option><option value="open,investigating">Active</option><option value="open">Open</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select></label>
+  <label>Severity <select id="filter-severity"><option value="">All</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select></label>
+</div>
+<div class="card table-card">
+  <table>
+    <thead><tr><th>Incident</th><th>Resource</th><th>Severity</th><th>Status</th><th>Open tasks</th><th>Reported</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="empty" id="empty" hidden>No incidents found.</p>
+</div>
+{% endblock %}
+{% block script %}<script>CG.pages.incidents();</script>{% endblock %}

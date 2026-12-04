@@ -1,6 +1,6 @@
 
 # Create your views here.
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, get_user_model, login, logout
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -9,6 +9,7 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from audit.mixins import AuditUserMixin
 
+from .permissions import IsCloudGuardAdmin
 from .roles import get_role
 
 
@@ -55,3 +56,17 @@ class LogoutView(AuditUserMixin, APIView):
     def post(self, request):
         logout(request)
         return Response({"message": "Logout successful."})
+
+
+class UserListView(APIView):
+    """Active users with a CloudGuard role, for assigning tasks (Admins only)."""
+
+    permission_classes = [IsAuthenticated, IsCloudGuardAdmin]
+
+    def get(self, request):
+        users = get_user_model().objects.filter(is_active=True).order_by("username")
+        return Response([
+            {"id": user.id, "username": user.username, "role": role}
+            for user in users
+            if (role := get_role(user)) is not None
+        ])

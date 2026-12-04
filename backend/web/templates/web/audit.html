@@ -1,0 +1,18 @@
+{% extends "web/base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block heading %}Audit log{% endblock %}
+{% block content %}
+<p class="muted">A permanent, tamper-proof record of every change and login attempt.</p>
+<div class="filters">
+  <label>Action <select id="filter-action"><option value="">All</option><option value="create">Create</option><option value="update">Update</option><option value="delete">Delete</option><option value="login">Login</option><option value="login_failed">Failed login</option><option value="logout">Logout</option></select></label>
+  <label>Object <select id="filter-type"><option value="">All</option><option value="cloudresource">Resources</option><option value="incident">Incidents</option><option value="remediationtask">Tasks</option></select></label>
+</div>
+<div class="card table-card">
+  <table>
+    <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Object</th><th>Changes</th><th>IP address</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="empty" id="empty" hidden>No entries found.</p>
+</div>
+{% endblock %}
+{% block script %}<script>CG.pages.audit();</script>{% endblock %}

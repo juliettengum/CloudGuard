@@ -1,0 +1,18 @@
+{% extends "web/base.html" %}
+{% block title %}Tasks{% endblock %}
+{% block heading %}Remediation tasks{% endblock %}
+{% block content %}
+<div class="filters">
+  <label>Show <select id="filter-assigned"><option value="me">My tasks</option><option value="">Everyone's tasks</option></select></label>
+  <label>Status <select id="filter-status"><option value="todo,in_progress">Not done</option><option value="">All</option><option value="todo">To do</option><option value="in_progress">In progress</option><option value="done">Done</option></select></label>
+  <label class="check"><input type="checkbox" id="filter-overdue"> Overdue only</label>
+</div>
+<div class="card table-card">
+  <table>
+    <thead><tr><th>Task</th><th>Incident</th><th>Assigned to</th><th>Due</th><th>Status</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="empty" id="empty" hidden>No tasks found.</p>
+</div>
+{% endblock %}
+{% block script %}<script>CG.pages.tasks();</script>{% endblock %}

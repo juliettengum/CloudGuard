@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 import os
 from pathlib import Path
 
+import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
@@ -39,6 +40,13 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+# Full website addresses allowed to submit forms, e.g. https://cloudguard.example.com
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
 
 # Application definition
 
@@ -60,10 +68,12 @@ INSTALLED_APPS = [
     'audit',
     'dashboard',
     'scanning',
+    'web',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -96,11 +106,12 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
+# SQLite by default; set DATABASE_URL (e.g. postgres://user:pass@host:5432/cloudguard) in production.
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
+    "default": dj_database_url.config(
+        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+        conn_max_age=600,
+    )
 }
 
 
@@ -128,7 +139,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+# Used for "today" (e.g. overdue tasks) and displayed times. Use an IANA name such as America/New_York.
+TIME_ZONE = os.environ.get("DJANGO_TIME_ZONE", "America/Chicago")
 
 USE_I18N = True
 
@@ -139,6 +151,12 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / "staticfiles"  # filled by `python manage.py collectstatic`
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    # WhiteNoise serves compressed static files directly from the app server.
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
 
 
 # Email
@@ -165,10 +183,38 @@ CLOUDGUARD_SCAN_MODE = os.environ.get("CLOUDGUARD_SCAN_MODE", "demo")
 CLOUDGUARD_AWS_REGION = os.environ.get("CLOUDGUARD_AWS_REGION", "us-east-1")
 
 # Redirect users to the CloudGuard API after login
-LOGIN_REDIRECT_URL = "/api/resources/"
+LOGIN_REDIRECT_URL = "/"
 
 # Redirect users to the login page when needed
-LOGIN_URL = "/api-auth/login/"
+LOGIN_URL = "/login/"
 
 # Redirect users after logout
-LOGOUT_REDIRECT_URL = "/api-auth/login/"
+LOGOUT_REDIRECT_URL = "/login/"
+
+
+# Production security
+# Set DJANGO_PRODUCTION=true when the site is served over HTTPS.
+PRODUCTION = os.environ.get("DJANGO_PRODUCTION", "False").lower() == "true"
+if PRODUCTION:
+    if DEBUG:
+        raise ImproperlyConfigured("DJANGO_DEBUG must be False when DJANGO_PRODUCTION is true.")
+    SECURE_SSL_REDIRECT = True
+    SECURE_REDIRECT_EXEMPT = [r"^health/$"]  # load balancer health checks use plain HTTP
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")  # HTTPS ends at the AWS load balancer
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "3600"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+    # CloudGuard does not send email yet; production uses a real SMTP server when one is added.
+    MAILERS = {"default": {"BACKEND": "django.core.mail.backends.smtp.EmailBackend"}}
+
+SESSION_COOKIE_HTTPONLY = True
+X_FRAME_OPTIONS = "DENY"
+
+# Log to the console so cloud platforms (e.g. AWS CloudWatch) collect the logs.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": os.environ.get("DJANGO_LOG_LEVEL", "WARNING")},
+}

@@ -1,0 +1,17 @@
+{% extends "web/base.html" %}
+{% block title %}Scans{% endblock %}
+{% block heading %}Security scans{% endblock %}
+{% block actions %}{% if role == "Admin" %}
+<select id="scan-mode" aria-label="Scan mode"><option value="demo">Demo data</option><option value="aws">AWS account</option></select>
+<button class="primary" id="run-scan">Run scan</button>{% endif %}{% endblock %}
+{% block content %}
+<p class="muted">A scan finds S3 buckets, EC2 instances, RDS databases and Lambda functions, checks whether each is public and encrypted, and updates their risk scores.</p>
+<div class="card table-card">
+  <table>
+    <thead><tr><th>Started</th><th>Mode</th><th>By</th><th>Status</th><th>Found</th><th>New</th><th>Updated</th><th>Critical</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="empty" id="empty" hidden>No scans yet.</p>
+</div>
+{% endblock %}
+{% block script %}<script>CG.pages.scans();</script>{% endblock %}

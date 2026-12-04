@@ -1,10 +1,13 @@
 
 
 from rest_framework import serializers
+
+from config.fields import CaseInsensitiveChoiceField
 from .models import CloudResource
 
 
 class CloudResourceSerializer(serializers.ModelSerializer):
+    serializer_choice_field = CaseInsensitiveChoiceField
     class Meta:
         model = CloudResource
         fields = [

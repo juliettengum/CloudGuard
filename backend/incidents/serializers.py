@@ -3,11 +3,13 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from accounts.roles import ANALYST, get_role
+from config.fields import CaseInsensitiveChoiceField
 
 from .models import Incident, RemediationTask
 
 
 class IncidentSerializer(serializers.ModelSerializer):
+    serializer_choice_field = CaseInsensitiveChoiceField
     resource_name = serializers.CharField(source="resource.name", read_only=True)
     reported_by = serializers.CharField(source="reported_by.username", read_only=True, default=None)
     tasks_remaining = serializers.SerializerMethodField()
@@ -76,6 +78,7 @@ class IncidentSerializer(serializers.ModelSerializer):
 
 
 class RemediationTaskSerializer(serializers.ModelSerializer):
+    serializer_choice_field = CaseInsensitiveChoiceField
     incident_title = serializers.CharField(source="incident.title", read_only=True)
     assigned_to = serializers.PrimaryKeyRelatedField(queryset=get_user_model().objects.filter(is_active=True))
     assigned_to_username = serializers.CharField(source="assigned_to.username", read_only=True)
