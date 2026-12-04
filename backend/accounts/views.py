@@ -7,6 +7,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework import status
 from rest_framework.throttling import ScopedRateThrottle
 
+from audit.mixins import AuditUserMixin
+
 from .roles import get_role
 
 
@@ -47,7 +49,7 @@ class LoginView(APIView):
         })
 
 
-class LogoutView(APIView):
+class LogoutView(AuditUserMixin, APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):

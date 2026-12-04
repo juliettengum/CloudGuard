@@ -4,7 +4,7 @@
 
 CloudGuard helps small security and IT teams keep track of their cloud resources, assess how risky each one is, and manage security incidents from detection through remediation, all in one place with a complete audit trail.
 
-> 🚧 **Status:** In active development. The backend API for managing cloud resources (US-02) secure authentication with role-based access (US-01), risk scoring (US-04), incident management (US-05), and remediation tasks (US-06) are complete and tested. See the [project board](https://github.com/users/juliettengum/projects/1) for progress.
+> 🚧 **Status:** In active development. The backend API for managing cloud resources (US-02) secure authentication with role-based access (US-01), risk scoring (US-04), incident management (US-05), remediation tasks (US-06), and the audit trail (US-08) are complete and tested. See the [project board](https://github.com/users/juliettengum/projects/1) for progress.
 
 ---
 
@@ -31,7 +31,7 @@ CloudGuard gives these teams a single, secure system to:
 | [US-05](https://github.com/juliettengum/CloudGuard/issues/5) | Manage Security Incidents | ✅ Done |
 | [US-06](https://github.com/juliettengum/CloudGuard/issues/6) | Assign Remediation Tasks | ✅ Done |
 | [US-07](https://github.com/juliettengum/CloudGuard/issues/7) | View Security Dashboard | Planned |
-| [US-08](https://github.com/juliettengum/CloudGuard/issues/8) | Maintain an Audit Trail | Planned |
+| [US-08](https://github.com/juliettengum/CloudGuard/issues/8) | Maintain an Audit Trail | ✅ Done |
 
 ## Tech Stack
 
@@ -54,6 +54,7 @@ Because CloudGuard is a security tool, it follows secure development practices f
 - **Safe login errors:** a wrong password and an unknown username return the same message, so attackers cannot discover valid usernames.
 - **CSRF protection:** browser sessions must send a CSRF token to log out or change data.
 - **Read-only system fields:** IDs and timestamps cannot be changed through the API.
+- **Tamper-proof audit trail:** every change and login attempt is recorded permanently.
 - **Automated tests:** tests verify that unauthenticated users are blocked.
 
 ## Getting Started
@@ -195,6 +196,23 @@ Admins break an incident into tasks and assign each one to a team member. Analys
 
 **Filtering:** `?assigned_to=me`, `?status=todo,in_progress`, `?incident=4`, `?overdue=true`.
 
+### Audit Trail
+
+CloudGuard keeps a permanent record of every important action:
+
+- **Data changes:** every create, update and delete of resources, incidents and tasks, including changes made in the Django admin site. Updates record the old and new value of each changed field.
+- **Login activity:** successful logins, failed logins (the attempted username, never the password) and logouts.
+- **Context:** who acted, when, and from which IP address. The username is kept even if the user account is later deleted.
+
+Audit entries are **tamper-proof**: they cannot be edited or deleted through the API, the admin site, or code. Only Admins can view them.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/audit-logs/` | List audit entries, newest first (Admins only) |
+| GET | `/api/audit-logs/{id}/` | Retrieve one entry |
+
+**Filtering:** `?action=login_failed`, `?object_type=incident`, `?object_id=3`, `?actor=jane`.
+
 ### Risk Scoring
 
 Every resource receives a risk score from 0 to 100, recalculated automatically whenever it changes. The score cannot be edited directly.
@@ -228,6 +246,7 @@ Allowed values: `resource_type` is one of `EC2`, `S3`, `RDS`, `LAMBDA`, `OTHER`;
 ```
 CloudGuard/
 └── backend/
+    ├── audit/           # Tamper-proof audit trail (US-08)
     ├── accounts/        # Login, logout, roles and permissions (US-01)
     ├── config/          # Django project settings and URL routing
     ├── incidents/       # Security incidents and remediation tasks (US-05, US-06)
@@ -239,8 +258,8 @@ CloudGuard/
 
 ## Roadmap
 
-1. Security scanning of a real AWS account with a read-only role (US-03)
-2. Dashboard and audit trail (US-07, US-08)
+1. Security dashboard (US-07)
+2. Security scanning of a real AWS account with a read-only role (US-03)
 3. Frontend and cloud deployment
 
 ## Author

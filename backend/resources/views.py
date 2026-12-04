@@ -9,13 +9,14 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 
 from accounts.permissions import RoleBasedPermission
+from audit.mixins import AuditUserMixin
 
 from .models import CloudResource
 from .risk import RISK_LEVELS
 from .serializers import CloudResourceSerializer
 
 
-class CloudResourceViewSet(viewsets.ModelViewSet):
+class CloudResourceViewSet(AuditUserMixin, viewsets.ModelViewSet):
     queryset = CloudResource.objects.all().order_by("-created_at")
     serializer_class = CloudResourceSerializer
     permission_classes = [IsAuthenticated, RoleBasedPermission]

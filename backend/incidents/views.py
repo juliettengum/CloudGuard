@@ -1,16 +1,16 @@
+from django.utils import timezone
 from rest_framework import filters, viewsets
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 
-from django.utils import timezone
-
 from accounts.permissions import IncidentPermission, RemediationTaskPermission
+from audit.mixins import AuditUserMixin
 
 from .models import Incident, RemediationTask
 from .serializers import IncidentSerializer, RemediationTaskSerializer
 
 
-class IncidentViewSet(viewsets.ModelViewSet):
+class IncidentViewSet(AuditUserMixin, viewsets.ModelViewSet):
     """Report and track security incidents (US-05)."""
 
     queryset = Incident.objects.select_related("resource", "reported_by")
@@ -56,7 +56,7 @@ class IncidentViewSet(viewsets.ModelViewSet):
         serializer.save(reported_by=self.request.user)
 
 
-class RemediationTaskViewSet(viewsets.ModelViewSet):
+class RemediationTaskViewSet(AuditUserMixin, viewsets.ModelViewSet):
     """Assign and track work to fix incidents (US-06)."""
 
     queryset = RemediationTask.objects.select_related("incident", "assigned_to", "created_by")

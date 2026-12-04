@@ -49,3 +49,12 @@ class RemediationTaskPermission(BasePermission):
             return True
         # Analysts may only update tasks assigned to them.
         return obj.assigned_to_id == request.user.id
+
+
+class IsCloudGuardAdmin(BasePermission):
+    """Only Admins (and superusers)."""
+
+    message = "Only CloudGuard Admins can access this."
+
+    def has_permission(self, request, view):
+        return get_role(request.user) == ADMIN
